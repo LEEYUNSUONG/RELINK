@@ -1,0 +1,36 @@
+{
+  "health": {
+    "status": "ready",
+    "text_model": "BAAI/bge-m3",
+    "image_model": "google/siglip2-base-patch16-224"
+  },
+  "identical": {
+    "score": 100.0,
+    "image_score": 100.0,
+    "components": {
+      "name": 1.0,
+      "description": 1.0,
+      "place": 1.0,
+      "date": 1.0,
+      "category": 1.0,
+      "color": 1.0
+    },
+    "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;six-weights-v1"
+  },
+  "different": {
+    "score": 77.9327,
+    "image_score": 96.169,
+    "components": {
+      "name": 0.341319982882122,
+      "description": 0.43997063834642847,
+      "place": 1.0,
+      "date": 1.0,
+      "category": 1.0,
+      "color": 1.0
+    },
+    "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;six-weights-v1"
+  },
+  "lostId": 3,
+  "foundId": 2,
+  "matchId": 3
+}
