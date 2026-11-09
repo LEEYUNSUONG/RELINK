@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.LostItem; import org.springframework.data.jpa.repository.JpaRepository; public interface LostItemRepository extends JpaRepository<LostItem,Long>{ java.util.List<LostItem> findAllByOrderByIdDesc();}

@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Notification; import org.springframework.data.jpa.repository.JpaRepository; public interface NotificationRepository extends JpaRepository<Notification,Long>{ java.util.List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId); long countByUserIdAndReadFlagFalse(Long userId);}

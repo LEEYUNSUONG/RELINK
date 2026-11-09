@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.BlockedUser; import org.springframework.data.jpa.repository.JpaRepository; public interface BlockedUserRepository extends JpaRepository<BlockedUser,Long>{}

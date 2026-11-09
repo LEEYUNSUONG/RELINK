@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.ClaimRequest; import org.springframework.data.jpa.repository.JpaRepository; public interface ClaimRequestRepository extends JpaRepository<ClaimRequest,Long>{ java.util.List<ClaimRequest> findByLostItemId(Long lostItemId);}

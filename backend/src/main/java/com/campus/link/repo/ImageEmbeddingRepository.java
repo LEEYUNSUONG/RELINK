@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.ImageEmbedding; import org.springframework.data.jpa.repository.JpaRepository; public interface ImageEmbeddingRepository extends JpaRepository<ImageEmbedding,String>{}

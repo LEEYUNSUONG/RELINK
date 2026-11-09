@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.ChatRoom; import org.springframework.data.jpa.repository.JpaRepository; public interface ChatRoomRepository extends JpaRepository<ChatRoom,Long>{}

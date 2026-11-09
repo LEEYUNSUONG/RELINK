@@ -38,6 +38,8 @@ class Models:
         import torch
         from transformers import AutoModel, AutoTokenizer, AutoProcessor
         self.torch = torch
+        # Keep inference responsive alongside the web server on Windows laptops.
+        torch.set_num_threads(min(4, os.cpu_count() or 1))
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.tokenizer = AutoTokenizer.from_pretrained(TEXT_MODEL, trust_remote_code=False)
         self.text = AutoModel.from_pretrained(TEXT_MODEL, trust_remote_code=False).to(self.device).eval()
@@ -66,6 +68,7 @@ class Models:
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.inference_lock = lock
     app.state.models = Models()  # Failure blocks readiness; never substitute fake embeddings.
     yield
 
@@ -89,6 +92,11 @@ def compare(body: Comparison):
         raise HTTPException(422, str(e)) from e
     result['model_version'] = f'{TEXT_MODEL};{IMAGE_MODEL};six-weights-v1'
     return result
+
+# Compatibility routes for the ZIP application's existing upload/recommendation UI.
+# The matching and review implementations above are the original RELINK engine.
+from zip_routes import register_routes
+register_routes(app)
 
 class ReviewCandidate(BaseModel):
     id: int

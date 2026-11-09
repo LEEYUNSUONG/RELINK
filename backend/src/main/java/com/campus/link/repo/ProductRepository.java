@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Product; import org.springframework.data.jpa.repository.JpaRepository; public interface ProductRepository extends JpaRepository<Product,Long>{ java.util.List<Product> findByStatusOrderByCreatedAtDesc(String status);}

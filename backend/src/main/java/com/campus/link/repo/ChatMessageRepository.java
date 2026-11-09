@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.ChatMessage; import org.springframework.data.jpa.repository.JpaRepository; public interface ChatMessageRepository extends JpaRepository<ChatMessage,Long>{ java.util.List<ChatMessage> findByRoomIdAndDeletedFalseOrderBySentAtAsc(Long roomId);}

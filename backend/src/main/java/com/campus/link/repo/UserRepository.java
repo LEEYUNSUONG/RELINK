@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.User; import org.springframework.data.jpa.repository.JpaRepository; public interface UserRepository extends JpaRepository<User,Long>{ java.util.Optional<User> findByUsername(String username); java.util.Optional<User> findByEmail(String email); java.util.List<User> findByStatus(String status);}
