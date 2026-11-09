@@ -1,0 +1,57 @@
+{
+  "userId": 2,
+  "otherId": 4,
+  "lostId": 4,
+  "foundId": 4,
+  "review": {
+    "status": "REVIEWED",
+    "photo_text_similarity": 0.15486216012433837,
+    "photo_text_threshold": 0.15,
+    "duplicate_threshold": 0.9,
+    "duplicates": [
+      {
+        "id": 4,
+        "name": "검정 무선 이어폰",
+        "text_similarity": 1.0,
+        "image_similarity": 1.0,
+        "similarity": 1.0
+      }
+    ],
+    "advisory_only": true,
+    "message": "AI 참고 결과입니다. 사진과 설명의 일치나 소유권을 보증하지 않습니다.",
+    "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;review-v1",
+    "candidate_limit": 30
+  },
+  "results": [
+    {
+      "id": 11,
+      "lost_id": 4,
+      "found_id": 4,
+      "score": 100.0,
+      "image_score": 100.0,
+      "details_json": "{\"name\":1.0,\"description\":1.0,\"place\":1.0,\"date\":1.0,\"category\":1.0,\"color\":1.0}",
+      "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;six-weights-v1",
+      "updated_at": "2026-11-09T05:01:13.000+00:00"
+    },
+    {
+      "id": 10,
+      "lost_id": 3,
+      "found_id": 4,
+      "score": 95.8854,
+      "image_score": 55.4499,
+      "details_json": "{\"name\":1.0,\"description\":0.5885449454493233,\"place\":1.0,\"date\":1.0,\"category\":1.0,\"color\":1.0}",
+      "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;six-weights-v1",
+      "updated_at": "2026-11-09T05:01:13.000+00:00"
+    },
+    {
+      "id": 9,
+      "lost_id": 1,
+      "found_id": 4,
+      "score": 85.3262,
+      "image_score": null,
+      "details_json": "{\"name\":0.6577347110112755,\"description\":0.3882855849236224,\"place\":1.0,\"date\":1.0,\"category\":1.0,\"color\":1.0}",
+      "model_version": "BAAI/bge-m3;google/siglip2-base-patch16-224;six-weights-v1",
+      "updated_at": "2026-11-09T05:01:13.000+00:00"
+    }
+  ]
+}

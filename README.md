@@ -29,11 +29,10 @@ AI 준비 확인: `curl --fail http://127.0.0.1:8001/health`. 모델 로딩이 �
 
 스키마: `backend/src/main/resources/db/migration/V1__schema.sql`.
 `users`, `lost_item`, `found_item`, `match_result`, `notification`, `match_config` 및 카테고리·장소·색상 코드 테이블을 생성합니다. 부가 기능(중고거래/채팅 등)은 이번 범위에 포함하지 않았습니다.
-사용자와 실제 학교 장소 코드는 별도로 등록해야 합니다. 사용자 로그인은 아직 없으므로 **로컬 개발 전용**이며 외부에 공개하면 안 됩니다. `ownerId`는 인증된 사용자 정보로 교체해야 합니다.
+회원가입 화면 또는 API에서 사용자를 생성합니다. 게시물 소유자는 로그인 세션으로 결정하며 타인 ownerId 지정은 거부합니다. 실제 학교 장소 코드는 관리자가 등록해야 합니다.
 
 ```sql
--- 개발용 예시, 실제 인증 계정이 아님
-INSERT INTO users(email,display_name,password_hash) VALUES('demo@example.invalid','테스트','!disabled');
+-- 학교에 맞는 코드로 변경하세요.
 INSERT INTO place_code VALUES('LIBRARY_1','도서관',1);
 ```
 
@@ -47,7 +46,7 @@ INSERT INTO place_code VALUES('LIBRARY_1','도서관',1);
 
 등록 예시:
 ```json
-{"ownerId":1,"name":"검은색 이어폰","description":"케이스에 별 스티커가 있습니다","categoryCode":"ELECTRONICS","placeCode":"LIBRARY_1","colorCode":"BLACK","occurredOn":"2026-11-01","imageBase64":null}
+{"name":"검은색 이어폰","description":"케이스에 별 스티커가 있습니다","categoryCode":"ELECTRONICS","placeCode":"LIBRARY_1","colorCode":"BLACK","occurredOn":"2026-11-01","imageBase64":null}
 ```
 `imageBase64`는 JPEG/PNG 등 이미지 원본의 base64 문자열(data URL 접두어 제외)입니다. 이미지 최대 16MP, base64 약 7MB 제한입니다. 사진은 현재 DB에 저장하며 운영 환경에서는 객체 저장소 분리가 필요합니다.
 
@@ -70,17 +69,41 @@ INSERT INTO place_code VALUES('LIBRARY_1','도서관',1);
 PYTHONPATH=ai python -m unittest discover -s ai/tests -v
 mvn -f backend/pom.xml test
 ```
-Python 테스트는 날짜 경계, 장소, 가중치 보존, 코사인 계산을 검증합니다. 모델 가중치 다운로드 및 실제 추론 검증과 구분하세요. 매칭은 동기 처리이며 후보별 추론을 수행합니다. 대규모 운영 전 인증, 페이지 조회, 작업 큐, 임베딩 영속 캐시가 필요합니다.
+Python 테스트는 날짜 경계, 장소, 가중치 보존, 코사인 계산을 검증합니다. 모델 가중치 다운로드 및 실제 추론 검증과 구분하세요. 매칭은 동기 처리이며 후보별 추론을 수행합니다. 대규모 운영 전 로그인 시도 제한, 페이지 조회, 작업 큐, 임베딩 영속 캐시가 필요합니다.
 
 현재 환경에서 실제로 통과한 검사와 차단된 검사는 [검증 기록](docs/VALIDATION.md)을 참고하세요.
 
 ## UI 구현 범위
 
 - 홈, 분실물 목록(검색/종류/기간/상태/정렬/카드·목록 전환), 분실 신고, 습득 등록, 사진 첨부·미리보기, 물품 상세, 실제 매칭 결과 조회·재시도.
-- 사용자 번호와 학교 표시의 브라우저 설정, 내 게시물 목록, 이용 안내/FAQ.
+- 회원가입·로그인·로그아웃, 학교 표시 설정, 로그인한 사용자의 게시물 목록, 이용 안내/FAQ.
 - 중고거래·공모전·팀 모집은 PDF 스타일의 목록·필터·상세·작성 화면 미리보기입니다. 화면에 시안 예시임을 표시하며 등록·거래·지원은 서버 연결 전입니다.
-- 회원가입/로그인, 실시간 채팅, 알림 조회·읽음 처리 등 전체 27개 화면의 모든 기능을 구현한 것은 아닙니다. 현재 사용자 번호 입력은 로컬 개발 전용이며 인증이 아닙니다.
+- 실시간 채팅, 알림 조회·읽음 처리 등 전체 27개 화면의 모든 기능을 구현한 것은 아닙니다. 세션은 현재 서버 메모리에 보관하므로 서버 재시작 시 다시 로그인해야 합니다.
 - PC와 모바일 대응. PDF의 학교명·사용자·게시글·날짜를 실제 사용자 데이터로 복제하지 않았습니다. 캠퍼스 배너 그림만 PDF에서 추출해 사용했습니다.
 
 프론트엔드 검증: `cd frontend && npm ci && npm test && npm run build`.
 사진 점수는 코사인 유사도를 100배 한 값으로, 실제 일치 확률이 아닙니다. 검증 데이터에 따른 임계값 조정이 필요합니다.
+
+## 회원가입·로그인 API
+
+- `GET /api/auth/csrf`: 세션과 CSRF 토큰 발급. 쿠키를 보관하세요.
+- `POST /api/auth/signup`: `{ "email": "student@example.com", "displayName": "학생", "password": "10자 이상의 비밀번호" }`.
+- `POST /api/auth/login`: `{ "email": "student@example.com", "password": "비밀번호" }`.
+- `GET /api/auth/me`: 로그인한 사용자의 id/email/display_name만 반환.
+- `POST /api/auth/logout`: 세션 무효화.
+
+모든 변경 요청에 `X-CSRF-Token` 헤더가 필요합니다. 가입·로그인 후 세션 ID와 토큰은 재발급되므로 토큰을 다시 조회하세요. 브라우저 UI는 자동 처리합니다. 비밀번호는 무작위 salt와 PBKDF2-HMAC-SHA256(210,000회)으로 해시해 저장합니다. 비밀번호 해시는 API에 반환하지 않습니다. 기존 `!disabled` 테스트 계정은 로그인되지 않습니다.
+
+등록·사전검사에는 로그인이 필요하며 매칭 조회/재계산은 본인 게시물만 허용합니다. 게시물 목록은 공개입니다. 쿠키는 HttpOnly·SameSite=Strict, 기본 세션 유효기간은 30분입니다. HTTPS 운영 배포 시 `COOKIE_SECURE=true`를 설정하세요. 이메일 인증·비밀번호 재설정·로그인 시도 제한은 이번 주간보고서 범위에 포함하지 않았습니다.
+
+## 등록 전 사진·글 확인과 중복 경고
+
+`POST /api/items/{lost|found}/review`에 `name`, `description`, `categoryCode`, `imageBase64`를 보냅니다. 등록 화면은 AI 확인 → 결과 검토 → 등록 순서로 진행합니다.
+
+- SigLIP 2의 이미지·텍스트 임베딩으로 사진/글 관련성을 비교합니다. BGE와 SigLIP 임베딩을 직접 비교하지 않습니다.
+- BGE-M3로 같은 사용자의 같은 유형/카테고리 활성 게시물 중 최신 30건의 이름+설명을 비교합니다. 사진이 양쪽에 있으면 사진 유사도를 함께 사용합니다(글 70%, 사진 30%; 사진 없으면 글만). 기존 분실물 매칭의 6개 가중치와 별개의 중복 경고 기준입니다.
+- 기본 사진/글 코사인 기준 0.15 미만이면 수정 안내, 중복 유사도 0.90 이상이면 기존 게시물을 안내합니다. `REVIEW_PHOTO_TEXT_THRESHOLD`, `REVIEW_DUPLICATE_THRESHOLD`를 AI 프로세스에 설정해 조정할 수 있습니다. 검증된 최적값이나 확률이 아닙니다.
+- 사진이 없으면 사진/글 비교를 생략하고 이유를 표시합니다. 안내는 자동 삭제·차단으로 이어지지 않습니다. UI에서는 경고 확인 체크 후 등록할 수 있으며, 입력 변경 시 이전 AI 확인을 무효화합니다.
+- AI 확인이 실패하면 실패 사실을 표시하며, 사용자가 미확인 등록을 선택할 수 있습니다. 사전검사 API는 결과만 반환하고 게시물을 저장하지 않습니다. 결과는 현재 응답/화면에만 제공하며 DB 감사 로그로 저장하지 않습니다.
+
+주간보고서 항목별 비교와 추가 검증: [주간 진행 기록](docs/WEEKLY_PROGRESS.md).

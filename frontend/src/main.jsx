@@ -67,18 +67,8 @@ const Icon = ({ name, size = 20, ...props }) => {
   const C = Icons[name] || Icons.Circle;
   return <C size={size} strokeWidth={1.7} {...props} />;
 };
-async function request(path, options) {
-  const r = await fetch("/api" + path, options);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok)
-    throw new Error(data.error || data.message || `요청 실패 (${r.status})`);
-  return data;
-}
-const jsonPost = (data) => ({
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(data),
-});
+import { request, jsonPost } from "./api";
+import AuthForm from "./AuthForm";
 const dateLabel = (d) => d?.replaceAll("-", ".");
 function App() {
   const [page, setPage] = useState(location.hash.slice(1) || "home"),
@@ -98,12 +88,27 @@ function App() {
     [busy, setBusy] = useState(false),
     [matchItem, setMatchItem] = useState(""),
     [menu, setMenu] = useState(false);
-  const [owner, setOwner] = useState(
-      () => localStorage.getItem("relink-owner") || "",
-    ),
-    [school, setSchool] = useState(
-      () => localStorage.getItem("relink-school") || "",
-    );
+  const [user, setUser] = useState(null);
+  const owner = user ? String(user.id) : "";
+  const [school, setSchool] = useState(
+    () => localStorage.getItem("relink-school") || "",
+  );
+  useEffect(() => {
+    request("/auth/me")
+      .then(setUser)
+      .catch(() => setUser(null));
+  }, []);
+  async function logout() {
+    try {
+      await request("/auth/logout", { method: "POST" });
+      setUser(null);
+      setResults(null);
+      setMatchItem("");
+      go("home");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   const go = (p) => {
     location.hash = p;
     setMenu(false);
@@ -511,7 +516,6 @@ function App() {
   function Report() {
     const found = page === "report-found";
     const [form, setForm] = useState({
-        ownerId: owner,
         name: "",
         description: "",
         categoryCode: "",
@@ -521,9 +525,20 @@ function App() {
         imageBase64: null,
       }),
       [saving, setSaving] = useState(false),
-      [failure, setFailure] = useState("");
+      [failure, setFailure] = useState(""),
+      [review, setReview] = useState(null),
+      [checked, setChecked] = useState(false),
+      [reviewBusy, setReviewBusy] = useState(false),
+      [reviewFailure, setReviewFailure] = useState(""),
+      [skipReview, setSkipReview] = useState(false),
+      [acknowledged, setAcknowledged] = useState(false);
     function change(k, v) {
       setForm((f) => ({ ...f, [k]: v }));
+      setReview(null);
+      setChecked(false);
+      setSkipReview(false);
+      setAcknowledged(false);
+      setReviewFailure("");
     }
     async function imageFile(file) {
       if (!file) return;
@@ -543,6 +558,28 @@ function App() {
     }
     async function submit(e) {
       e.preventDefault();
+      if (!checked && !skipReview) {
+        setReviewBusy(true);
+        setReviewFailure("");
+        try {
+          const result = await request(
+            "/items/" + (found ? "found" : "lost") + "/review",
+            jsonPost({
+              name: form.name,
+              description: form.description,
+              categoryCode: form.categoryCode || null,
+              imageBase64: form.imageBase64,
+            }),
+          );
+          setReview(result);
+          setChecked(true);
+        } catch (e) {
+          setReviewFailure(e.message);
+        } finally {
+          setReviewBusy(false);
+        }
+        return;
+      }
       setSaving(true);
       setFailure("");
       try {
@@ -550,7 +587,6 @@ function App() {
           "/items/" + (found ? "found" : "lost"),
           jsonPost({
             ...form,
-            ownerId: Number(form.ownerId),
             categoryCode: form.categoryCode || null,
             placeCode: form.placeCode || null,
             colorCode: form.colorCode || null,
@@ -684,22 +720,65 @@ function App() {
                 </button>
               )}
             </Field>
-            <details open={!form.ownerId}>
-              <summary>개발용 사용자 설정</summary>
-              <Field title="DB 사용자 번호 *">
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={form.ownerId}
-                  onChange={(e) => change("ownerId", e.target.value)}
-                />
-              </Field>
-              <small>
-                현재 인증 연동 전입니다. 실제 DB에 존재하는 사용자 번호를
-                입력하세요.
-              </small>
-            </details>
+            <section className="review-panel" aria-live="polite">
+              <h3>AI 등록 전 확인</h3>
+              <p className="muted">
+                사진과 글의 관련성, 내 최근 게시물의 중복 가능성을 확인합니다.
+                수정하면 다시 확인합니다.
+              </p>
+              {review && (
+                <>
+                  <p>
+                    {review.status === "CHECK_DESCRIPTION"
+                      ? "사진과 작성한 글의 관련성이 낮을 수 있습니다. 물품명과 사진을 확인해주세요."
+                      : review.status === "NO_PHOTO"
+                        ? "사진이 없어 사진·글 비교는 생략했습니다."
+                        : "사진과 글 비교를 마쳤습니다. AI 결과는 참고용입니다."}
+                  </p>
+                  {review.duplicates.length > 0 && (
+                    <>
+                      <h3>중복 가능성이 있는 내 게시물</h3>
+                      <ul>
+                        {review.duplicates.map((d) => (
+                          <li key={d.id}>
+                            {d.name} · 유사도 {(d.similarity * 100).toFixed(1)}
+                            점
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <small>
+                    최대 30개 후보를 확인합니다. 점수는 확률이나 소유권 증명이
+                    아니며 자동 삭제하지 않습니다.
+                  </small>
+                  {(review.status === "CHECK_DESCRIPTION" ||
+                    review.duplicates.length > 0) && (
+                    <label className="review-consent">
+                      <input
+                        type="checkbox"
+                        checked={acknowledged}
+                        onChange={(e) => setAcknowledged(e.target.checked)}
+                      />
+                      안내와 기존 게시물을 확인했고 이 내용으로 등록합니다.
+                    </label>
+                  )}
+                </>
+              )}
+              {reviewFailure && (
+                <>
+                  <p className="error">{reviewFailure}</p>
+                  <label className="review-consent">
+                    <input
+                      type="checkbox"
+                      checked={skipReview}
+                      onChange={(e) => setSkipReview(e.target.checked)}
+                    />
+                    AI 확인을 완료하지 못했음을 알고 미확인 상태로 등록합니다.
+                  </label>
+                </>
+              )}
+            </section>
             {failure && (
               <p role="alert" className="error">
                 {failure}
@@ -713,8 +792,28 @@ function App() {
               >
                 취소
               </button>
-              <button className="button" disabled={saving}>
-                {saving ? "등록 및 매칭 중…" : found ? "등록하기" : "신고하기"}
+              <button
+                className="button"
+                disabled={
+                  saving ||
+                  reviewBusy ||
+                  !!(
+                    review &&
+                    (review.status === "CHECK_DESCRIPTION" ||
+                      review.duplicates.length) &&
+                    !acknowledged
+                  )
+                }
+              >
+                {saving
+                  ? "등록 및 매칭 중…"
+                  : reviewBusy
+                    ? "AI 확인 중…"
+                    : !checked && !skipReview
+                      ? "AI 확인하기"
+                      : found
+                        ? "등록하기"
+                        : "신고하기"}
               </button>
             </div>
           </form>
@@ -773,10 +872,7 @@ function App() {
             </button>
           </div>
           {!owner && (
-            <p className="muted">
-              설정에서 개발용 사용자 번호를 지정하면 내 게시물을 선택할 수
-              있습니다.
-            </p>
+            <p className="muted">로그인하면 내 게시물을 선택할 수 있습니다.</p>
           )}
         </section>
         {busy ? (
@@ -920,11 +1016,14 @@ function App() {
           >
             <Icon name="Mail" />
           </button>
-          <button className="profile-button" onClick={() => go("profile")}>
+          <button
+            className="profile-button"
+            onClick={() => go(user ? "profile" : "login")}
+          >
             <span className="avatar">
               <Icon name="UserRound" size={18} />
             </span>
-            <span>내 프로필</span>
+            <span>{user?.display_name || "로그인"}</span>
             <Icon name="ChevronDown" size={15} />
           </button>
           <button className="button write" onClick={() => go("report-lost")}>
@@ -990,7 +1089,32 @@ function App() {
               {notice}
             </div>
           )}
-          {page === "home" ? (
+          {["login", "signup"].includes(page) ? (
+            <AuthForm
+              key={page}
+              signup={page === "signup"}
+              onNavigate={go}
+              onSuccess={(u) => {
+                setUser(u);
+                go("lost");
+                setNotice("로그인되었습니다.");
+              }}
+            />
+          ) : !user &&
+            (page.startsWith("report-") ||
+              ["profile", "matches"].includes(page)) ? (
+            <section className="panel">
+              <Empty
+                title="로그인이 필요해요"
+                text="로그인하면 게시물을 등록하고 내 매칭 결과를 확인할 수 있습니다."
+                action={
+                  <button className="button" onClick={() => go("login")}>
+                    로그인하기
+                  </button>
+                }
+              />
+            </section>
+          ) : page === "home" ? (
             <Home />
           ) : page === "lost" ? (
             <Board />
@@ -1009,6 +1133,20 @@ function App() {
             <>
               <Hero compact />
               <section className="panel settings">
+                <h2>계정</h2>
+                <p className="muted">
+                  {user ? user.email : "로그인되지 않았습니다."}
+                </p>
+                {user ? (
+                  <button className="button white" onClick={logout}>
+                    로그아웃
+                  </button>
+                ) : (
+                  <button className="button white" onClick={() => go("login")}>
+                    로그인
+                  </button>
+                )}
+                <hr />
                 <h2>캠퍼스 설정</h2>
                 <Field title="학교 이름 (선택)">
                   <input
@@ -1017,22 +1155,9 @@ function App() {
                     placeholder="학교 이름을 입력하세요"
                   />
                 </Field>
-                <Field title="개발용 사용자 번호">
-                  <input
-                    type="number"
-                    min="1"
-                    value={owner}
-                    onChange={(e) => setOwner(e.target.value)}
-                    placeholder="기존 DB 사용자 번호"
-                  />
-                </Field>
-                <p className="muted">
-                  인증 연동 전 로컬 개발용 설정입니다. 로그인 기능이 아닙니다.
-                </p>
                 <button
                   className="button"
                   onClick={() => {
-                    localStorage.setItem("relink-owner", owner);
                     localStorage.setItem("relink-school", school);
                     setNotice("이 브라우저에 설정을 저장했습니다.");
                   }}
@@ -1049,7 +1174,7 @@ function App() {
                   <Icon name="UserRound" size={38} />
                 </span>
                 <div>
-                  <h2>{school || "나의 캠퍼스"}</h2>
+                  <h2>{user?.display_name || "나의 캠퍼스"}</h2>
                   <p className="muted">등록한 물건 {mine.length}건</p>
                 </div>
                 <button className="button white" onClick={() => go("settings")}>
@@ -1065,7 +1190,7 @@ function App() {
                 ))}
               </div>
               {!mine.length && (
-                <Empty text="설정에서 사용자 번호를 지정하거나 게시물을 등록하세요." />
+                <Empty text="로그인한 뒤 게시물을 등록하세요." />
               )}
             </>
           ) : (
@@ -1159,10 +1284,19 @@ function App() {
               <div className="tip">
                 소유자만 알 수 있는 특징을 확인하고 물건을 전달해주세요.
               </div>
-              <button className="button" onClick={() => openMatches(selected)}>
-                AI 매칭 결과 확인
-                <Icon name="ArrowRight" size={18} />
-              </button>
+              {user && selected.ownerId === user.id ? (
+                <button
+                  className="button"
+                  onClick={() => openMatches(selected)}
+                >
+                  AI 매칭 결과 확인
+                  <Icon name="ArrowRight" size={18} />
+                </button>
+              ) : (
+                <p className="muted">
+                  매칭 결과는 본인이 등록한 게시물에서 확인할 수 있습니다.
+                </p>
+              )}
             </div>
           </section>
         </div>

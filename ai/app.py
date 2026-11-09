@@ -91,3 +91,60 @@ def compare(body: Comparison):
         raise HTTPException(422, str(e)) from e
     result['model_version'] = f'{TEXT_MODEL};{IMAGE_MODEL};six-weights-v1'
     return result
+
+class ReviewCandidate(BaseModel):
+    id: int
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(max_length=5000)
+    image_base64: str | None = Field(default=None, max_length=7_000_000)
+
+class ReviewInput(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(max_length=5000)
+    image_base64: str | None = Field(default=None, max_length=7_000_000)
+    candidates: list[ReviewCandidate] = Field(default_factory=list, max_length=30)
+
+@app.post('/review')
+def review(body: ReviewInput):
+    from reviewing import advisory
+    m = app.state.models
+    try:
+        with lock:
+            text = body.name + '. ' + body.description
+            text_vector = m.encode_text(text)
+            image = m.encode_image(body.image_base64) if body.image_base64 else None
+            related = None
+            if image is not None:
+                # SigLIP's image/text heads share a space; BGE embeddings do not.
+                inputs = m.processor(text=text, padding='max_length', truncation=True,
+                                     max_length=64, return_tensors='pt').to(m.device)
+                with m.torch.inference_mode():
+                    caption = m.image.get_text_features(**inputs)[0].float().cpu().tolist()
+                # Retain signed cosine for the image/text advisory (not a probability).
+                import math
+                denominator = math.sqrt(sum(v*v for v in image)*sum(v*v for v in caption))
+                if not denominator:
+                    raise ValueError('Invalid image/text embedding')
+                related = max(-1.0, min(1.0, sum(a*b for a,b in zip(image,caption))/denominator))
+            duplicates = []
+            for other in body.candidates:
+                text_similarity = cosine(text_vector, m.encode_text(other.name + '. ' + other.description))
+                image_similarity = None
+                if image is not None and other.image_base64:
+                    try:
+                        image_similarity = cosine(image, m.encode_image(other.image_base64))
+                    except ValueError:
+                        # A corrupt older attachment must not prevent checking a new post.
+                        pass
+                duplicates.append(dict(id=other.id, name=other.name,
+                                       text_similarity=text_similarity, image_similarity=image_similarity))
+        threshold = float(os.environ.get('REVIEW_PHOTO_TEXT_THRESHOLD', '0.15'))
+        duplicate_threshold = float(os.environ.get('REVIEW_DUPLICATE_THRESHOLD', '0.90'))
+        if not -1 <= threshold <= 1 or not 0 <= duplicate_threshold <= 1:
+            raise ValueError('Invalid review thresholds')
+        result = advisory(related, duplicates, threshold, duplicate_threshold)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    result['model_version'] = f'{TEXT_MODEL};{IMAGE_MODEL};review-v1'
+    result['candidate_limit'] = 30
+    return result

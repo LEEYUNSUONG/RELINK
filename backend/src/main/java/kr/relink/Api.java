@@ -1,5 +1,6 @@
 package kr.relink;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.constraints.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -10,11 +11,13 @@ import java.util.*;
 public class Api {
  private final LostRepository lost; private final FoundRepository found; private final Matching matching;
  Api(LostRepository l,FoundRepository f,Matching m){lost=l;found=f;matching=m;}
- public record Input(@NotNull @Positive Long ownerId,@NotBlank @Size(max=200) String name,@NotNull @Size(max=5000) String description,@Size(max=40) String categoryCode,@Size(max=40) String placeCode,@Size(max=40) String colorCode,@NotNull @PastOrPresent LocalDate occurredOn,@Size(max=7000000) String imageBase64) {}
+ public record Input(@Positive Long ownerId,@NotBlank @Size(max=200) String name,@NotNull @Size(max=5000) String description,@Size(max=40) String categoryCode,@Size(max=40) String placeCode,@Size(max=40) String colorCode,@NotNull @PastOrPresent LocalDate occurredOn,@Size(max=7000000) String imageBase64) {}
  @PostMapping("/items/{kind}") @ResponseStatus(HttpStatus.CREATED)
- public Map<String,Object> create(@PathVariable String kind,@Valid @RequestBody Input r){
+ public Map<String,Object> create(@PathVariable String kind,@Valid @RequestBody Input r,HttpSession session){
   Item i=switch(kind){case "lost"->new LostItem();case "found"->new FoundItem();default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"kind must be lost or found");};
-  i.ownerId=r.ownerId();i.name=r.name();i.description=r.description();i.categoryCode=r.categoryCode();i.placeCode=r.placeCode();i.colorCode=r.colorCode();i.occurredOn=r.occurredOn();i.imageBase64=r.imageBase64();
+  long owner=Auth.user(session);
+  if(r.ownerId()!=null && r.ownerId()!=owner)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"다른 사용자로 등록할 수 없습니다.");
+  i.ownerId=owner;i.name=r.name();i.description=r.description();i.categoryCode=r.categoryCode();i.placeCode=r.placeCode();i.colorCode=r.colorCode();i.occurredOn=r.occurredOn();i.imageBase64=r.imageBase64();
   if(i instanceof LostItem l)lost.saveAndFlush(l);else found.saveAndFlush((FoundItem)i);
   // Registration stays durable if model inference fails. Explicit retry endpoint is provided.
   try{return Map.of("id",i.id,"matching",matching.run(kind,i.id));}
