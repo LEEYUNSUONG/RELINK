@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from PIL import Image, UnidentifiedImageError
-from scoring import cosine, score
+from scoring import cosine, image_cosine, score, signed_cosine
 
 TEXT_MODEL = 'BAAI/bge-m3'
 IMAGE_MODEL = 'google/siglip2-base-patch16-224'
@@ -83,9 +83,7 @@ def compare(body: Comparison):
         with lock:
             name = cosine(m.encode_text(a['name']), m.encode_text(b['name']))
             description = cosine(m.encode_text(a['description']), m.encode_text(b['description']))
-            image = None
-            if a['image_base64'] and b['image_base64']:
-                image = cosine(m.encode_image(a['image_base64']), m.encode_image(b['image_base64']))
+            image = image_cosine(m.encode_image, a['image_base64'], b['image_base64'])
         result = score(a, b, body.config, name, description, image)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
@@ -121,11 +119,7 @@ def review(body: ReviewInput):
                 with m.torch.inference_mode():
                     caption = m.image.get_text_features(**inputs)[0].float().cpu().tolist()
                 # Retain signed cosine for the image/text advisory (not a probability).
-                import math
-                denominator = math.sqrt(sum(v*v for v in image)*sum(v*v for v in caption))
-                if not denominator:
-                    raise ValueError('Invalid image/text embedding')
-                related = max(-1.0, min(1.0, sum(a*b for a,b in zip(image,caption))/denominator))
+                related = signed_cosine(image, caption)
             duplicates = []
             for other in body.candidates:
                 text_similarity = cosine(text_vector, m.encode_text(other.name + '. ' + other.description))

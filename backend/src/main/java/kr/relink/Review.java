@@ -33,6 +33,10 @@ public class Review {
         var rows=db.queryForList("SELECT id,name,description,image_base64 FROM " + table + " WHERE owner_id=? AND status='ACTIVE' AND (? IS NULL OR category_code=?) ORDER BY id DESC LIMIT 30",Auth.user(session),input.categoryCode(),input.categoryCode());
         var body=new HashMap<String,Object>();body.put("name",input.name());body.put("description",input.description());body.put("image_base64",input.imageBase64());body.put("candidates",rows);
         try { return ai.post().uri("/review").body(body).retrieve().body(Map.class); }
+        catch (org.springframework.web.client.HttpClientErrorException.UnprocessableEntity e) {
+            // A retry cannot fix this, so do not report it as a temporary outage.
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"사진이나 입력 내용을 처리하지 못했습니다. 16MP 이하의 정상적인 사진인지 확인해주세요.");
+        }
         catch (org.springframework.web.client.RestClientException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI 사전 확인을 완료하지 못했습니다. 잠시 후 다시 시도하거나 미확인 상태로 등록하세요.");
         }

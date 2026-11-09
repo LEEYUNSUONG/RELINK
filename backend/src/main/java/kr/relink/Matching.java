@@ -2,7 +2,8 @@ package kr.relink;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
@@ -11,15 +12,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 @Service
 public class Matching {
- private final JdbcTemplate db; private final RestClient ai; private final ObjectMapper json;
- Matching(JdbcTemplate db,@Value("${relink.ai-url}") String url,ObjectMapper json){this.db=db;this.json=json;var f=new SimpleClientHttpRequestFactory();f.setConnectTimeout(5000);f.setReadTimeout(300000);ai=RestClient.builder().baseUrl(url).requestFactory(f).build();}
+ private final JdbcTemplate db; private final RestClient ai; private final ObjectMapper json; private final TransactionTemplate tx;
+ Matching(JdbcTemplate db,@Value("${relink.ai-url}") String url,ObjectMapper json,PlatformTransactionManager tm){this.db=db;this.json=json;tx=new TransactionTemplate(tm);var f=new SimpleClientHttpRequestFactory();f.setConnectTimeout(5000);f.setReadTimeout(300000);ai=RestClient.builder().baseUrl(url).requestFactory(f).build();}
  private String table(String kind){return switch(kind){case "lost"->"lost_item";case "found"->"found_item";default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unknown item kind");};}
  public Object codes(String kind){String t=switch(kind){case "categories"->"category_code";case "places"->"place_code";case "colors"->"color_code";default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST);};return db.queryForList("SELECT * FROM "+t);}
  public List<Map<String,Object>> results(String kind,long id){String column=kind.equals("lost")?"lost_id":"found_id";table(kind);return db.queryForList("SELECT * FROM match_result WHERE "+column+"=? ORDER BY score DESC,id",id);}
- @Transactional
+ /** The item's owner, or null when it does not exist. */
+ public Long owner(String kind,long id){var owners=db.queryForList("SELECT owner_id FROM "+table(kind)+" WHERE id=?",Long.class,id);return owners.isEmpty()?null:owners.getFirst();}
+ // No transaction or row lock while the model runs: inference can take minutes per item, and two
+ // concurrent runs holding row locks deadlock on the match_result foreign keys.
  public Map<String,Object> run(String kind,long id){
   String t=table(kind);boolean isLost=kind.equals("lost");
-  var rows=db.queryForList("SELECT * FROM "+t+" WHERE id=? FOR UPDATE",id);
+  var rows=db.queryForList("SELECT * FROM "+t+" WHERE id=?",id);
   if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Item not found");
   var item=rows.getFirst();String column=isLost?"lost_id":"found_id";
   if(!complete(item)||!"ACTIVE".equals(item.get("status"))){db.update("DELETE FROM match_result WHERE "+column+"=?",id);return Map.of("status","INSUFFICIENT_DATA_OR_INACTIVE","results",List.of());}
@@ -34,12 +38,14 @@ public class Matching {
    var body=new HashMap<String,Object>();body.put("lost",payload(l));body.put("found",payload(f));body.put("config",config);
    @SuppressWarnings("unchecked") Map<String,Object> result=ai.post().uri("/compare").body(body).retrieve().body(Map.class);
    if(result==null)throw new IllegalStateException("Empty AI response");
-   double score=((Number)result.get("score")).doubleValue();if(!Double.isFinite(score)||score<0||score>100)throw new IllegalStateException("Invalid AI score");
+   if(!(result.get("score") instanceof Number value))throw new IllegalStateException("Invalid AI score");
+   double score=value.doubleValue();if(!Double.isFinite(score)||score<0||score>100)throw new IllegalStateException("Invalid AI score");
    if(score>=((Number)config.get("save_threshold")).doubleValue()){
     var r=new HashMap<>(result);r.put("lost_id",l.get("id"));r.put("found_id",f.get("id"));r.put("lost_owner",l.get("owner_id"));r.put("found_owner",f.get("owner_id"));scored.add(r);
    }
   }
   // Only replace previous results once every inference has succeeded.
+  tx.executeWithoutResult(status->{
   var retained=new HashSet<Long>();
   for(var r:scored){String details;try{details=json.writeValueAsString(r.get("components"));}catch(Exception e){throw new IllegalStateException(e);}
    db.update("INSERT INTO match_result(lost_id,found_id,score,image_score,details_json,model_version) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE score=VALUES(score),image_score=VALUES(image_score),details_json=VALUES(details_json),model_version=VALUES(model_version)",r.get("lost_id"),r.get("found_id"),r.get("score"),r.get("image_score"),details,r.get("model_version"));
@@ -47,6 +53,7 @@ public class Matching {
    if(((Number)r.get("score")).doubleValue()>=((Number)config.get("notify_threshold")).doubleValue())for(String owner:List.of("lost_owner","found_owner"))db.update("INSERT IGNORE INTO notification(user_id,match_id) VALUES(?,?)",r.get(owner),matchId);
   }
   for(var old:db.queryForList("SELECT id FROM match_result WHERE "+column+"=?",id)){long oldId=((Number)old.get("id")).longValue();if(!retained.contains(oldId))db.update("DELETE FROM match_result WHERE id=?",oldId);}
+  });
   return Map.of("status","COMPLETE","results",results(kind,id));
  }
  private boolean complete(Map<String,Object> i){for(String k:List.of("name","description","category_code","place_code","color_code"))if(i.get(k)==null||i.get(k).toString().isBlank())return false;return true;}

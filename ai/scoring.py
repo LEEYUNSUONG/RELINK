@@ -1,13 +1,36 @@
 """Existing six weights are preserved; image similarity is reported separately."""
 from datetime import date
+import logging
 import math
+
+log = logging.getLogger(__name__)
+
+
+def signed_cosine(a, b):
+    norm = math.sqrt(sum(x*x for x in a) * sum(y*y for y in b))
+    # NaN must be rejected here: min(1.0, nan) returns 1.0, i.e. a perfect similarity.
+    if not norm or not math.isfinite(norm) or len(a) != len(b):
+        raise ValueError('Invalid embedding')
+    return max(-1.0, min(1.0, sum(x*y for x, y in zip(a, b))/norm))
 
 
 def cosine(a, b):
-    norm = math.sqrt(sum(x*x for x in a) * sum(y*y for y in b))
-    if not norm or len(a) != len(b):
-        raise ValueError('Invalid embedding')
-    return max(0.0, min(1.0, sum(x*y for x, y in zip(a, b))/norm))
+    return max(0.0, signed_cosine(a, b))
+
+
+def image_cosine(encode, a, b):
+    """Return None when a photo is absent or unusable.
+
+    The image score is not part of the total, so one corrupt or oversized photo
+    must not abort text matching for every other item compared against it.
+    """
+    if not a or not b:
+        return None
+    try:
+        return cosine(encode(a), encode(b))
+    except ValueError as e:
+        log.warning('Image comparison skipped: %s', e)
+        return None
 
 
 def score(lost, found, config, name, description, image=None):

@@ -5,6 +5,19 @@ Java 21 / Spring Boot 3.5.7 / JPA / Flyway / MySQL 8.4 및 Python AI 서비스�
 
 ## 실행
 
+### Windows
+
+Docker Desktop을 실행한 뒤 `start-relink.cmd`를 더블클릭합니다.
+브라우저에서 http://127.0.0.1:5173 을 엽니다. AI 모델 로딩에는 시간이 걸릴 수 있습니다.
+종료는 `stop-relink.cmd`를 실행합니다. DB 데이터는 Docker volume에 보존됩니다.
+로그는 `.local/`에 저장되며, AI 준비 상태는 http://127.0.0.1:8001/health 에서 확인합니다.
+
+로컬 MySQL이 이미 3306 포트를 쓰고 있으면 컨테이너를 처음 만들기 전에 `.env`에 `DB_PORT=3307`처럼 빈 포트를 적으세요.
+
+PowerShell에서 개별 실행하려면 `powershell -ExecutionPolicy Bypass -File scripts/windows.ps1 db`를 실행하고,
+별도 터미널에서 마지막 인자를 각각 `ai`, `backend`, `frontend`로 바꿔 실행합니다.
+Windows 가상환경의 Python은 `.venv\Scripts\python.exe`입니다.
+
 필수: Java 21+, Maven 3.9+, Python 3.12, Docker. 최초 모델 다운로드에는 인터넷과 수 GB의 공간이 필요합니다. CPU에서도 실행되지만 느릴 수 있습니다.
 
 ```bash
@@ -19,6 +32,8 @@ mvn -f backend/pom.xml package
 # 프론트엔드: 별도 터미널 (API는 Vite 프록시로 연결)
 cd frontend && npm ci && npm run dev
 ```
+
+Windows에서는 Git Bash로 실행하고, 위의 `.venv/bin/pip`을 `.venv/Scripts/pip`으로 바꾸세요.
 
 클라우드에서는 제공 프록시와 CA를 유지하세요. Maven은 프록시를 환경 변수에서 자동으로 읽지 않으므로 해당 환경의 Maven settings.xml을 사용해야 합니다.
 DB는 백엔드 시작 시 Flyway가 자동 생성합니다. `.env`의 비밀번호는 로컬에서 무작위 생성하며 Git에 포함되지 않습니다. 데이터는 Docker volume `relink-mysql`에 보존됩니다. 외부 DB 사용 시 `DB_URL`, `DB_USER`, `DB_PASSWORD`를 설정하세요.

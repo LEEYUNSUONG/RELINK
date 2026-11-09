@@ -1,6 +1,7 @@
 package kr.relink;
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 @MappedSuperclass
 public abstract class Item {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
@@ -13,4 +14,6 @@ public abstract class Item {
  @Column(name="occurred_on") public LocalDate occurredOn;
  public String status="ACTIVE";
  @Column(name="image_base64",columnDefinition="MEDIUMTEXT") public String imageBase64;
+ // Set by the DB. Lost and found ids come from separate sequences, so ids cannot order them together.
+ @Column(name="created_at",insertable=false,updatable=false) public LocalDateTime createdAt;
 }

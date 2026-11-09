@@ -1,4 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Circle,
@@ -60,7 +66,7 @@ const Icons = {
   ChevronDown,
   X,
 };
-import { nav, titles, filterItems } from "./data";
+import { nav, titles, filterItems, oldestFirst } from "./data";
 import "./style.css";
 import Catalog from "./Catalog";
 const Icon = ({ name, size = 20, ...props }) => {
@@ -70,6 +76,433 @@ const Icon = ({ name, size = 20, ...props }) => {
 import { request, jsonPost } from "./api";
 import AuthForm from "./AuthForm";
 const dateLabel = (d) => d?.replaceAll("-", ".");
+// A component declared inside App is a new type on every App render, so React remounts it:
+// inputs lose focus after each keystroke and form state is wiped. Shared state comes from here.
+const AppContext = createContext(null);
+function Card({ item }) {
+  const { setSelected, placeLabel } = useContext(AppContext);
+  return (
+    <button className="item-card" onClick={() => setSelected(item)}>
+      <div className="item-photo">
+        {item.imageBase64 ? (
+          <img
+            src={`data:image/jpeg;base64,${item.imageBase64}`}
+            alt={item.name}
+          />
+        ) : (
+          <div className="no-photo">
+            <Icon name="Image" size={40} />
+            <span>등록된 사진이 없어요</span>
+          </div>
+        )}
+        <span className={`badge ${item.kind === "lost" ? "pink" : ""}`}>
+          {item.status === "RETURNED"
+            ? "반환완료"
+            : item.kind === "lost"
+              ? "분실신고"
+              : "습득물"}
+        </span>
+      </div>
+      <div className="card-copy">
+        <h3>{item.name}</h3>
+        <p>{item.description || "아직 작성된 특징이 없습니다."}</p>
+        <div className="metadata">
+          <span>
+            <Icon name="MapPin" size={14} />
+            {placeLabel(item.placeCode)}
+          </span>
+          <span>
+            <Icon name="CalendarDays" size={14} />
+            {dateLabel(item.occurredOn)}
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+}
+function Empty({
+  title = "아직 등록된 게시물이 없어요",
+  text = "첫 번째 게시물을 등록하고 캠퍼스의 연결을 시작해 보세요.",
+  action,
+}) {
+  return (
+    <div className="empty">
+      <Icon name="Inbox" size={42} />
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {action}
+    </div>
+  );
+}
+function Hero({ title, children, compact = false }) {
+  const { page, go } = useContext(AppContext);
+  return (
+    <section className={"hero " + (compact ? "compact" : "")}>
+      <div>
+        <span className="eyebrow">YOUR CAMPUS, RECONNECTED</span>
+        <h1>{title || titles[page]}</h1>
+        {children || (
+          <p>
+            학교 구성원들의 소중한 물건이 다시 주인을 찾을 수 있도록
+            도와드립니다.
+          </p>
+        )}
+      </div>
+      <img src="/assets/campus.png" alt="푸른 나무와 캠퍼스 일러스트" />
+      {page === "lost" && (
+        <div className="hero-buttons">
+          <button className="button white" onClick={() => go("report-lost")}>
+            <Icon name="Pencil" />
+            분실물 신고
+          </button>
+          <button className="button" onClick={() => go("report-found")}>
+            <Icon name="Package" />
+            습득물 등록
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+function Report() {
+  const { page, codes, go, refresh, setNotice } = useContext(AppContext);
+  const found = page === "report-found";
+  const [form, setForm] = useState({
+      name: "",
+      description: "",
+      categoryCode: "",
+      placeCode: "",
+      colorCode: "",
+      occurredOn: new Date().toLocaleDateString("en-CA"),
+      imageBase64: null,
+    }),
+    [saving, setSaving] = useState(false),
+    [failure, setFailure] = useState(""),
+    [review, setReview] = useState(null),
+    [checked, setChecked] = useState(false),
+    [reviewBusy, setReviewBusy] = useState(false),
+    [reviewFailure, setReviewFailure] = useState(""),
+    [skipReview, setSkipReview] = useState(false),
+    [acknowledged, setAcknowledged] = useState(false);
+  function change(k, v) {
+    setForm((f) => ({ ...f, [k]: v }));
+    setReview(null);
+    setChecked(false);
+    setSkipReview(false);
+    setAcknowledged(false);
+    setReviewFailure("");
+  }
+  async function imageFile(file) {
+    if (!file) return;
+    if (
+      file.size > 5 * 1024 * 1024 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+    ) {
+      setFailure("JPG, PNG, WebP 파일을 5MB 이하로 선택해 주세요.");
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const pixels = bitmap.width * bitmap.height;
+      bitmap.close();
+      if (pixels > 16_000_000) {
+        setFailure("사진 해상도는 16MP 이하로 줄여 주세요.");
+        return;
+      }
+    } catch {
+      setFailure("사진 파일을 읽을 수 없습니다.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      change("imageBase64", String(reader.result).split(",")[1]);
+      setFailure("");
+    };
+    reader.readAsDataURL(file);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (!checked && !skipReview) {
+      setReviewBusy(true);
+      setReviewFailure("");
+      try {
+        const result = await request(
+          "/items/" + (found ? "found" : "lost") + "/review",
+          jsonPost({
+            name: form.name,
+            description: form.description,
+            categoryCode: form.categoryCode || null,
+            imageBase64: form.imageBase64,
+          }),
+        );
+        setReview(result);
+        setChecked(true);
+      } catch (e) {
+        setReviewFailure(e.message);
+      } finally {
+        setReviewBusy(false);
+      }
+      return;
+    }
+    setSaving(true);
+    setFailure("");
+    try {
+      const r = await request(
+        "/items/" + (found ? "found" : "lost"),
+        jsonPost({
+          ...form,
+          categoryCode: form.categoryCode || null,
+          placeCode: form.placeCode || null,
+          colorCode: form.colorCode || null,
+        }),
+      );
+      await refresh();
+      go("lost");
+      setNotice(
+        r.matchingStatus === "PENDING"
+          ? "게시물이 등록되었습니다. AI 비교가 지연되어 매칭 화면에서 다시 시도할 수 있습니다."
+          : r.matching?.status === "INSUFFICIENT_DATA_OR_INACTIVE"
+            ? "게시물이 등록되었습니다. 종류·장소·색상·특징 중 빠진 정보가 있어 매칭은 하지 않았습니다."
+            : "게시물이 등록되었습니다. 매칭 결과를 확인해 보세요.",
+      );
+    } catch (e) {
+      setFailure(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <Hero compact />
+      <div className="form-layout">
+        <form className="panel registration" onSubmit={submit}>
+          <h2>기본 정보</h2>
+          <p className="muted">별표(*)는 필수 입력 항목입니다.</p>
+          <Field title="물품 이름 *">
+            <input
+              required
+              maxLength={200}
+              value={form.name}
+              onChange={(e) => change("name", e.target.value)}
+              placeholder="예: 검정색 무선 이어폰"
+            />
+          </Field>
+          <div className="two-cols">
+            <Field title="물품 종류">
+              <select
+                value={form.categoryCode}
+                onChange={(e) => change("categoryCode", e.target.value)}
+              >
+                <option value="">물품 종류를 선택해주세요</option>
+                {codes.categories.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field title="색상">
+              <select
+                value={form.colorCode}
+                onChange={(e) => change("colorCode", e.target.value)}
+              >
+                <option value="">색상을 선택해주세요</option>
+                {codes.colors.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field title={found ? "습득 장소" : "분실 장소"}>
+            <select
+              value={form.placeCode}
+              onChange={(e) => change("placeCode", e.target.value)}
+            >
+              <option value="">건물과 층을 선택해주세요</option>
+              {codes.places.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.building} · {p.floor_no}층
+                </option>
+              ))}
+            </select>
+            {!codes.places.length && (
+              <small>
+                등록된 학교 장소가 없습니다. 관리자에게 장소 코드 등록을
+                요청하세요.
+              </small>
+            )}
+          </Field>
+          <Field title={(found ? "습득" : "분실") + " 날짜 *"}>
+            <input
+              type="date"
+              required
+              max={new Date().toLocaleDateString("en-CA")}
+              value={form.occurredOn}
+              onChange={(e) => change("occurredOn", e.target.value)}
+            />
+          </Field>
+          <Field title="특징 설명">
+            <textarea
+              maxLength={5000}
+              rows={4}
+              value={form.description}
+              onChange={(e) => change("description", e.target.value)}
+              placeholder="물품의 색상, 브랜드, 스티커 등 구별할 수 있는 특징을 적어주세요."
+            />
+            <small className="counter">{form.description.length} / 5,000</small>
+          </Field>
+          <Field title="사진 첨부 (선택)">
+            <div className="upload">
+              {form.imageBase64 ? (
+                <img
+                  src={`data:image/jpeg;base64,${form.imageBase64}`}
+                  alt="첨부 미리보기"
+                />
+              ) : (
+                <>
+                  <Icon name="ImagePlus" size={32} />
+                  <strong>사진을 등록해주세요</strong>
+                  <small>JPG, PNG, WebP · 최대 5MB</small>
+                </>
+              )}
+              <input
+                aria-label="사진 첨부"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  imageFile(e.target.files[0]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            {form.imageBase64 && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => change("imageBase64", null)}
+              >
+                사진 삭제
+              </button>
+            )}
+          </Field>
+          <section className="review-panel" aria-live="polite">
+            <h3>AI 등록 전 확인</h3>
+            <p className="muted">
+              사진과 글의 관련성, 내 최근 게시물의 중복 가능성을 확인합니다.
+              수정하면 다시 확인합니다.
+            </p>
+            {review && (
+              <>
+                <p>
+                  {review.status === "CHECK_DESCRIPTION"
+                    ? "사진과 작성한 글의 관련성이 낮을 수 있습니다. 물품명과 사진을 확인해주세요."
+                    : review.status === "NO_PHOTO"
+                      ? "사진이 없어 사진·글 비교는 생략했습니다."
+                      : "사진과 글 비교를 마쳤습니다. AI 결과는 참고용입니다."}
+                </p>
+                {review.duplicates.length > 0 && (
+                  <>
+                    <h3>중복 가능성이 있는 내 게시물</h3>
+                    <ul>
+                      {review.duplicates.map((d) => (
+                        <li key={d.id}>
+                          {d.name} · 유사도 {(d.similarity * 100).toFixed(1)}점
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <small>
+                  최대 30개 후보를 확인합니다. 점수는 확률이나 소유권 증명이
+                  아니며 자동 삭제하지 않습니다.
+                </small>
+                {(review.status === "CHECK_DESCRIPTION" ||
+                  review.duplicates.length > 0) && (
+                  <label className="review-consent">
+                    <input
+                      type="checkbox"
+                      checked={acknowledged}
+                      onChange={(e) => setAcknowledged(e.target.checked)}
+                    />
+                    안내와 기존 게시물을 확인했고 이 내용으로 등록합니다.
+                  </label>
+                )}
+              </>
+            )}
+            {reviewFailure && (
+              <>
+                <p className="error">{reviewFailure}</p>
+                <label className="review-consent">
+                  <input
+                    type="checkbox"
+                    checked={skipReview}
+                    onChange={(e) => setSkipReview(e.target.checked)}
+                  />
+                  AI 확인을 완료하지 못했음을 알고 미확인 상태로 등록합니다.
+                </label>
+              </>
+            )}
+          </section>
+          {failure && (
+            <p role="alert" className="error">
+              {failure}
+            </p>
+          )}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button white"
+              onClick={() => go("lost")}
+            >
+              취소
+            </button>
+            <button
+              className="button"
+              disabled={
+                saving ||
+                reviewBusy ||
+                !!(
+                  review &&
+                  (review.status === "CHECK_DESCRIPTION" ||
+                    review.duplicates.length) &&
+                  !acknowledged
+                )
+              }
+            >
+              {saving
+                ? "등록 및 매칭 중…"
+                : reviewBusy
+                  ? "AI 확인 중…"
+                  : !checked && !skipReview
+                    ? "AI 확인하기"
+                    : found
+                      ? "등록하기"
+                      : "신고하기"}
+            </button>
+          </div>
+        </form>
+        <aside>
+          <section className="panel tip">
+            <Icon name="Lightbulb" />
+            <h3>{found ? "등록 전 확인해주세요" : "신고 전 확인해주세요"}</h3>
+            <p>장소, 날짜, 색상과 특징을 정확하게 입력해주세요.</p>
+            <p>사진은 개인정보가 보이지 않게 촬영해주세요.</p>
+            <p>매칭 점수는 물건의 소유권을 증명하지 않습니다.</p>
+          </section>
+          <section className="panel">
+            <h3>AI 매칭 안내</h3>
+            <p className="muted">
+              물품명·특징은 글로, 사진은 이미지로 비교합니다. 비교 정보가
+              부족하면 총점은 표시되지 않습니다.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
 function App() {
   const [page, setPage] = useState(location.hash.slice(1) || "home"),
     [items, setItems] = useState([]),
@@ -88,7 +521,8 @@ function App() {
     [busy, setBusy] = useState(false),
     [matchItem, setMatchItem] = useState(""),
     [menu, setMenu] = useState(false);
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(null),
+    [authReady, setAuthReady] = useState(false);
   const owner = user ? String(user.id) : "";
   const [school, setSchool] = useState(
     () => localStorage.getItem("relink-school") || "",
@@ -96,7 +530,8 @@ function App() {
   useEffect(() => {
     request("/auth/me")
       .then(setUser)
-      .catch(() => setUser(null));
+      .catch(() => setUser(null))
+      .finally(() => setAuthReady(true));
   }, []);
   async function logout() {
     try {
@@ -179,113 +614,38 @@ function App() {
     const p = codes.places.find((p) => p.code === code);
     return p ? `${p.building} ${p.floor_no}층` : "장소 미입력";
   };
+  const latestMatchRequest = useRef(0);
   async function loadMatches(id, rerun = false) {
+    const requestNo = ++latestMatchRequest.current;
     const i = items.find((i) => `${i.kind}:${i.id}` === id);
-    if (!i) return;
-    setBusy(true);
     setResults(null);
     setError("");
+    setNotice("");
+    if (!i) {
+      setBusy(false);
+      return;
+    }
+    setBusy(true);
     try {
       const r = await request(
         `/items/${i.kind}/${i.id}/matches`,
         rerun ? { method: "POST" } : undefined,
       );
+      if (requestNo !== latestMatchRequest.current) return;
       setResults(Array.isArray(r) ? r : r.results);
       if (r.status === "INSUFFICIENT_DATA_OR_INACTIVE")
         setNotice("매칭에 필요한 정보가 부족하거나 비활성 게시물입니다.");
     } catch (e) {
-      setError("매칭 요청 실패: " + e.message);
+      if (requestNo === latestMatchRequest.current)
+        setError("매칭 요청 실패: " + e.message);
     } finally {
-      setBusy(false);
+      if (requestNo === latestMatchRequest.current) setBusy(false);
     }
   }
   function openMatches(i) {
     setMatchItem(`${i.kind}:${i.id}`);
     go("matches");
     loadMatches(`${i.kind}:${i.id}`);
-  }
-  function Card({ item }) {
-    return (
-      <button className="item-card" onClick={() => setSelected(item)}>
-        <div className="item-photo">
-          {item.imageBase64 ? (
-            <img
-              src={`data:image/jpeg;base64,${item.imageBase64}`}
-              alt={item.name}
-            />
-          ) : (
-            <div className="no-photo">
-              <Icon name="Image" size={40} />
-              <span>등록된 사진이 없어요</span>
-            </div>
-          )}
-          <span className={`badge ${item.kind === "lost" ? "pink" : ""}`}>
-            {item.status === "RETURNED"
-              ? "반환완료"
-              : item.kind === "lost"
-                ? "분실신고"
-                : "습득물"}
-          </span>
-        </div>
-        <div className="card-copy">
-          <h3>{item.name}</h3>
-          <p>{item.description || "아직 작성된 특징이 없습니다."}</p>
-          <div className="metadata">
-            <span>
-              <Icon name="MapPin" size={14} />
-              {placeLabel(item.placeCode)}
-            </span>
-            <span>
-              <Icon name="CalendarDays" size={14} />
-              {dateLabel(item.occurredOn)}
-            </span>
-          </div>
-        </div>
-      </button>
-    );
-  }
-  function Empty({
-    title = "아직 등록된 게시물이 없어요",
-    text = "첫 번째 게시물을 등록하고 캠퍼스의 연결을 시작해 보세요.",
-    action,
-  }) {
-    return (
-      <div className="empty">
-        <Icon name="Inbox" size={42} />
-        <h3>{title}</h3>
-        <p>{text}</p>
-        {action}
-      </div>
-    );
-  }
-  function Hero({ title, children, compact = false }) {
-    return (
-      <section className={"hero " + (compact ? "compact" : "")}>
-        <div>
-          <span className="eyebrow">YOUR CAMPUS, RECONNECTED</span>
-          <h1>{title || titles[page]}</h1>
-          {children || (
-            <p>
-              학교 구성원들의 소중한 물건이 다시 주인을 찾을 수 있도록
-              도와드립니다.
-            </p>
-          )}
-        </div>
-        <img src="/assets/campus.png" alt="푸른 나무와 캠퍼스 일러스트" />
-        {page === "lost" && (
-          <div className="hero-buttons">
-            <button className="button white" onClick={() => go("report-lost")}>
-              <Icon name="Pencil" />
-              분실물 신고
-            </button>
-            <button className="button" onClick={() => go("report-found")}>
-              <Icon name="Package" />
-              습득물 등록
-            </button>
-          </div>
-        )}
-      </section>
-    );
   }
   function Board() {
     const filtered = filterItems(items, { kind, query, category, days, sort });
@@ -460,7 +820,7 @@ function App() {
           ) : items.length ? (
             <div className="items list">
               {[...items]
-                .sort((a, b) => b.id - a.id)
+                .sort((a, b) => oldestFirst(b, a))
                 .slice(0, 5)
                 .map((i) => (
                   <Card item={i} key={i.kind + i.id} />
@@ -511,330 +871,6 @@ function App() {
           </section>
         </aside>
       </div>
-    );
-  }
-  function Report() {
-    const found = page === "report-found";
-    const [form, setForm] = useState({
-        name: "",
-        description: "",
-        categoryCode: "",
-        placeCode: "",
-        colorCode: "",
-        occurredOn: new Date().toLocaleDateString("en-CA"),
-        imageBase64: null,
-      }),
-      [saving, setSaving] = useState(false),
-      [failure, setFailure] = useState(""),
-      [review, setReview] = useState(null),
-      [checked, setChecked] = useState(false),
-      [reviewBusy, setReviewBusy] = useState(false),
-      [reviewFailure, setReviewFailure] = useState(""),
-      [skipReview, setSkipReview] = useState(false),
-      [acknowledged, setAcknowledged] = useState(false);
-    function change(k, v) {
-      setForm((f) => ({ ...f, [k]: v }));
-      setReview(null);
-      setChecked(false);
-      setSkipReview(false);
-      setAcknowledged(false);
-      setReviewFailure("");
-    }
-    async function imageFile(file) {
-      if (!file) return;
-      if (
-        file.size > 5 * 1024 * 1024 ||
-        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      ) {
-        setFailure("JPG, PNG, WebP 파일을 5MB 이하로 선택해 주세요.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        change("imageBase64", String(reader.result).split(",")[1]);
-        setFailure("");
-      };
-      reader.readAsDataURL(file);
-    }
-    async function submit(e) {
-      e.preventDefault();
-      if (!checked && !skipReview) {
-        setReviewBusy(true);
-        setReviewFailure("");
-        try {
-          const result = await request(
-            "/items/" + (found ? "found" : "lost") + "/review",
-            jsonPost({
-              name: form.name,
-              description: form.description,
-              categoryCode: form.categoryCode || null,
-              imageBase64: form.imageBase64,
-            }),
-          );
-          setReview(result);
-          setChecked(true);
-        } catch (e) {
-          setReviewFailure(e.message);
-        } finally {
-          setReviewBusy(false);
-        }
-        return;
-      }
-      setSaving(true);
-      setFailure("");
-      try {
-        const r = await request(
-          "/items/" + (found ? "found" : "lost"),
-          jsonPost({
-            ...form,
-            categoryCode: form.categoryCode || null,
-            placeCode: form.placeCode || null,
-            colorCode: form.colorCode || null,
-          }),
-        );
-        await refresh();
-        go("lost");
-        setNotice(
-          r.matchingStatus === "PENDING"
-            ? "게시물이 등록되었습니다. AI 비교가 지연되어 매칭 화면에서 다시 시도할 수 있습니다."
-            : "게시물이 등록되었습니다. 매칭 결과를 확인해 보세요.",
-        );
-      } catch (e) {
-        setFailure(e.message);
-      } finally {
-        setSaving(false);
-      }
-    }
-    return (
-      <>
-        <Hero compact />
-        <div className="form-layout">
-          <form className="panel registration" onSubmit={submit}>
-            <h2>기본 정보</h2>
-            <p className="muted">별표(*)는 필수 입력 항목입니다.</p>
-            <Field title="물품 이름 *">
-              <input
-                required
-                maxLength={200}
-                value={form.name}
-                onChange={(e) => change("name", e.target.value)}
-                placeholder="예: 검정색 무선 이어폰"
-              />
-            </Field>
-            <div className="two-cols">
-              <Field title="물품 종류">
-                <select
-                  value={form.categoryCode}
-                  onChange={(e) => change("categoryCode", e.target.value)}
-                >
-                  <option value="">물품 종류를 선택해주세요</option>
-                  {codes.categories.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field title="색상">
-                <select
-                  value={form.colorCode}
-                  onChange={(e) => change("colorCode", e.target.value)}
-                >
-                  <option value="">색상을 선택해주세요</option>
-                  {codes.colors.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <Field title={found ? "습득 장소" : "분실 장소"}>
-              <select
-                value={form.placeCode}
-                onChange={(e) => change("placeCode", e.target.value)}
-              >
-                <option value="">건물과 층을 선택해주세요</option>
-                {codes.places.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.building} · {p.floor_no}층
-                  </option>
-                ))}
-              </select>
-              {!codes.places.length && (
-                <small>
-                  등록된 학교 장소가 없습니다. 관리자에게 장소 코드 등록을
-                  요청하세요.
-                </small>
-              )}
-            </Field>
-            <Field title={(found ? "습득" : "분실") + " 날짜 *"}>
-              <input
-                type="date"
-                required
-                max={new Date().toLocaleDateString("en-CA")}
-                value={form.occurredOn}
-                onChange={(e) => change("occurredOn", e.target.value)}
-              />
-            </Field>
-            <Field title="특징 설명">
-              <textarea
-                maxLength={5000}
-                rows={4}
-                value={form.description}
-                onChange={(e) => change("description", e.target.value)}
-                placeholder="물품의 색상, 브랜드, 스티커 등 구별할 수 있는 특징을 적어주세요."
-              />
-              <small className="counter">
-                {form.description.length} / 5,000
-              </small>
-            </Field>
-            <Field title="사진 첨부 (선택)">
-              <div className="upload">
-                {form.imageBase64 ? (
-                  <img
-                    src={`data:image/jpeg;base64,${form.imageBase64}`}
-                    alt="첨부 미리보기"
-                  />
-                ) : (
-                  <>
-                    <Icon name="ImagePlus" size={32} />
-                    <strong>사진을 등록해주세요</strong>
-                    <small>JPG, PNG, WebP · 최대 5MB</small>
-                  </>
-                )}
-                <input
-                  aria-label="사진 첨부"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => imageFile(e.target.files[0])}
-                />
-              </div>
-              {form.imageBase64 && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => change("imageBase64", null)}
-                >
-                  사진 삭제
-                </button>
-              )}
-            </Field>
-            <section className="review-panel" aria-live="polite">
-              <h3>AI 등록 전 확인</h3>
-              <p className="muted">
-                사진과 글의 관련성, 내 최근 게시물의 중복 가능성을 확인합니다.
-                수정하면 다시 확인합니다.
-              </p>
-              {review && (
-                <>
-                  <p>
-                    {review.status === "CHECK_DESCRIPTION"
-                      ? "사진과 작성한 글의 관련성이 낮을 수 있습니다. 물품명과 사진을 확인해주세요."
-                      : review.status === "NO_PHOTO"
-                        ? "사진이 없어 사진·글 비교는 생략했습니다."
-                        : "사진과 글 비교를 마쳤습니다. AI 결과는 참고용입니다."}
-                  </p>
-                  {review.duplicates.length > 0 && (
-                    <>
-                      <h3>중복 가능성이 있는 내 게시물</h3>
-                      <ul>
-                        {review.duplicates.map((d) => (
-                          <li key={d.id}>
-                            {d.name} · 유사도 {(d.similarity * 100).toFixed(1)}
-                            점
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  <small>
-                    최대 30개 후보를 확인합니다. 점수는 확률이나 소유권 증명이
-                    아니며 자동 삭제하지 않습니다.
-                  </small>
-                  {(review.status === "CHECK_DESCRIPTION" ||
-                    review.duplicates.length > 0) && (
-                    <label className="review-consent">
-                      <input
-                        type="checkbox"
-                        checked={acknowledged}
-                        onChange={(e) => setAcknowledged(e.target.checked)}
-                      />
-                      안내와 기존 게시물을 확인했고 이 내용으로 등록합니다.
-                    </label>
-                  )}
-                </>
-              )}
-              {reviewFailure && (
-                <>
-                  <p className="error">{reviewFailure}</p>
-                  <label className="review-consent">
-                    <input
-                      type="checkbox"
-                      checked={skipReview}
-                      onChange={(e) => setSkipReview(e.target.checked)}
-                    />
-                    AI 확인을 완료하지 못했음을 알고 미확인 상태로 등록합니다.
-                  </label>
-                </>
-              )}
-            </section>
-            {failure && (
-              <p role="alert" className="error">
-                {failure}
-              </p>
-            )}
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button white"
-                onClick={() => go("lost")}
-              >
-                취소
-              </button>
-              <button
-                className="button"
-                disabled={
-                  saving ||
-                  reviewBusy ||
-                  !!(
-                    review &&
-                    (review.status === "CHECK_DESCRIPTION" ||
-                      review.duplicates.length) &&
-                    !acknowledged
-                  )
-                }
-              >
-                {saving
-                  ? "등록 및 매칭 중…"
-                  : reviewBusy
-                    ? "AI 확인 중…"
-                    : !checked && !skipReview
-                      ? "AI 확인하기"
-                      : found
-                        ? "등록하기"
-                        : "신고하기"}
-              </button>
-            </div>
-          </form>
-          <aside>
-            <section className="panel tip">
-              <Icon name="Lightbulb" />
-              <h3>{found ? "등록 전 확인해주세요" : "신고 전 확인해주세요"}</h3>
-              <p>장소, 날짜, 색상과 특징을 정확하게 입력해주세요.</p>
-              <p>사진은 개인정보가 보이지 않게 촬영해주세요.</p>
-              <p>매칭 점수는 물건의 소유권을 증명하지 않습니다.</p>
-            </section>
-            <section className="panel">
-              <h3>AI 매칭 안내</h3>
-              <p className="muted">
-                물품명·특징은 글로, 사진은 이미지로 비교합니다. 비교 정보가
-                부족하면 총점은 표시되지 않습니다.
-              </p>
-            </section>
-          </aside>
-        </div>
-      </>
     );
   }
   function MatchPage() {
@@ -973,7 +1009,9 @@ function App() {
     );
   }
   return (
-    <>
+    <AppContext.Provider
+      value={{ page, codes, go, refresh, setNotice, setSelected, placeLabel }}
+    >
       <header>
         <button
           className="mobile-toggle icon-button"
@@ -1100,6 +1138,15 @@ function App() {
                 setNotice("로그인되었습니다.");
               }}
             />
+          ) : !authReady &&
+            (page.startsWith("report-") ||
+              ["profile", "matches"].includes(page)) ? (
+            <section className="panel">
+              <Empty
+                title="로그인 상태를 확인하고 있어요"
+                text="잠시만 기다려 주세요."
+              />
+            </section>
           ) : !user &&
             (page.startsWith("report-") ||
               ["profile", "matches"].includes(page)) ? (
@@ -1115,20 +1162,20 @@ function App() {
               />
             </section>
           ) : page === "home" ? (
-            <Home />
+            Home()
           ) : page === "lost" ? (
-            <Board />
+            Board()
           ) : page.startsWith("report-") ? (
             <Report key={page} />
           ) : page === "matches" ? (
-            <MatchPage />
+            MatchPage()
           ) : ["market", "events", "teams"].includes(page) ? (
             <>
               <Hero compact />
               <Catalog key={page} page={page} />
             </>
           ) : page === "support" ? (
-            <Support />
+            Support()
           ) : page === "settings" ? (
             <>
               <Hero compact />
@@ -1301,7 +1348,7 @@ function App() {
           </section>
         </div>
       )}
-    </>
+    </AppContext.Provider>
   );
 }
 function Field({ title, children }) {

@@ -21,11 +21,15 @@ export const titles = {
   "report-found": "습득물 등록",
   matches: "AI 매칭 결과",
 };
+// Lost and found ids come from separate sequences, so ids alone cannot order them together.
+export const oldestFirst = (a, b) =>
+  new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id;
 export function filterItems(
   items,
   { kind = "all", query = "", category = "", days = "", sort = "latest" },
 ) {
   const now = Date.now();
+  const keyword = query.trim().toLowerCase();
   return items
     .filter(
       (i) =>
@@ -34,12 +38,12 @@ export function filterItems(
             ? i.status === "RETURNED"
             : i.kind === kind && i.status === "ACTIVE")) &&
         (!category || i.categoryCode === category) &&
-        (!query ||
-          `${i.name} ${i.description}`
-            .toLowerCase()
-            .includes(query.toLowerCase())) &&
+        (!keyword ||
+          `${i.name} ${i.description}`.toLowerCase().includes(keyword)) &&
         (!days ||
           now - new Date(i.occurredOn).getTime() <= Number(days) * 86400000),
     )
-    .sort((a, b) => (sort === "oldest" ? a.id - b.id : b.id - a.id));
+    .sort((a, b) =>
+      sort === "oldest" ? oldestFirst(a, b) : oldestFirst(b, a),
+    );
 }

@@ -1,5 +1,5 @@
 import unittest
-from scoring import score, cosine
+from scoring import score, cosine, image_cosine, signed_cosine
 
 CONFIG = dict(name_weight=25, place_weight=20, date_weight=20, category_weight=15,
               color_weight=10, description_weight=10, max_days=30)
@@ -24,5 +24,15 @@ class ScoringTest(unittest.TestCase):
         self.assertEqual(cosine([1,0],[1,0]),1)
         self.assertEqual(cosine([1,0],[-1,0]),0)
         with self.assertRaises(ValueError): cosine([0],[1])
+    def test_nan_embedding_is_rejected(self):
+        for f in (cosine, signed_cosine):
+            with self.assertRaises(ValueError): f([float('nan'),1],[1,0])
+    def test_signed_cosine_keeps_sign(self):
+        self.assertEqual(signed_cosine([1,0],[-1,0]),-1)
+    def test_bad_image_does_not_abort_comparison(self):
+        def broken(_): raise ValueError('Invalid or oversized image')
+        self.assertIsNone(image_cosine(broken, 'a', 'b'))
+        self.assertIsNone(image_cosine(broken, 'a', None))
+        self.assertEqual(image_cosine(lambda _: [1,0], 'a', 'b'), 1)
 
 if __name__ == '__main__': unittest.main()
