@@ -8,5 +8,9 @@ public class MatchResult {
  boolean notified; LocalDateTime createdAt=LocalDateTime.now();
  String scoringEngine; String modelVersion;
  Double imageScore;
- String aiMessage;
+ @Column(length=1000) String aiMessage;
+ /** Weights used for this result, e.g. "25,20,20,15,10,10". Null on legacy rows. */
+ String weights;
+ /** Lost owner's verdict: CORRECT ("내 물건 맞아요") or WRONG. Ownership approval also records CORRECT. */
+ String feedback; LocalDateTime feedbackAt;
 }

@@ -1,4 +1,5 @@
 import base64
+import json
 from fastapi import File, Form, UploadFile, HTTPException
 from pydantic import BaseModel, Field
 from scoring import cosine, signed_cosine
@@ -17,6 +18,32 @@ class RankInput(BaseModel):
     documents: list[Document] = Field(max_length=200)
 
 def register_routes(app):
+    @app.post('/classify')
+    def classify(image: UploadFile=File(...), categories: str=Form(...), colors: str=Form(...)):
+        from classifying import ranked
+        try:
+            groups = [json.loads(categories), json.loads(colors)]
+            for labels in groups:
+                if not isinstance(labels, list) or not 1 <= len(labels) <= 100:
+                    raise ValueError('Invalid classifier labels')
+                if any(not isinstance(x, dict) or not isinstance(x.get('prompt'), str)
+                       or not 1 <= len(x['prompt']) <= 300 or not x.get('subcategory') for x in labels):
+                    raise ValueError('Invalid classifier label')
+            m = app.state.models
+            with app.state.inference_lock:
+                vector = m.encode_image(encoded(image))
+                category_rows = ranked(groups[0], m.encode_labels(tuple('A photo of ' + x['prompt'] + '.' for x in groups[0])), vector)
+                color_rows = ranked(groups[1], m.encode_labels(tuple('A photo of an object whose main color is ' + x['prompt'] + '.' for x in groups[1])), vector)
+            c, color = category_rows[0], color_rows[0]
+            return dict(available=True, category=c['category'], subcategory=c['subcategory'],
+                        color=color['subcategory'], categoryConfidence=c['confidence'], colorConfidence=color['confidence'],
+                        categoryAlternatives=[dict(category=x['category'], subcategory=x['subcategory'], confidence=x['confidence']) for x in category_rows[1:3]],
+                        colorAlternatives=[dict(color=x['subcategory'], confidence=x['confidence']) for x in color_rows[1:3]],
+                        model='google/siglip2-base-patch16-224', calibrated=False,
+                        message='사진으로 분류와 색상을 자동 입력했어요. 관련성 점수는 정확도나 확률이 아니며, 다른 물건이나 배경색을 인식할 수 있으니 확인 후 수정해주세요.')
+        except (ValueError, TypeError, KeyError) as e:
+            raise HTTPException(422, str(e)) from e
+
     @app.post('/check')
     def check(image: UploadFile=File(...), text: str=Form(...)):
         if not 1<=len(text.strip())<=3200:

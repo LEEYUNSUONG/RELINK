@@ -66,6 +66,13 @@ class Models:
         with self.torch.inference_mode():
             return self.image.get_image_features(**inputs)[0].float().cpu().tolist()
 
+    @lru_cache(maxsize=16)
+    def encode_labels(self, prompts):
+        inputs = self.processor(text=list(prompts), padding='max_length',
+                                truncation=True, max_length=64, return_tensors='pt').to(self.device)
+        with self.torch.inference_mode():
+            return self.image.get_text_features(**inputs).float().cpu().tolist()
+
 @asynccontextmanager
 async def lifespan(app):
     app.state.inference_lock = lock
@@ -150,3 +157,4 @@ def review(body: ReviewInput):
     result['model_version'] = f'{TEXT_MODEL};{IMAGE_MODEL};review-v1'
     result['candidate_limit'] = 30
     return result
+

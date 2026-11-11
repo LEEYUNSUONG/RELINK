@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { api } from "./client";
+import ProductEditor from "./ProductEditor";
 import {
   Plus,
   X,
@@ -109,7 +110,7 @@ function Title({ children, description, actions }) {
     </div>
   );
 }
-export function Photo({ value, onChange }) {
+export function Photo({ value, onChange, onBusyChange, disabled = false }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
@@ -126,11 +127,12 @@ export function Photo({ value, onChange }) {
         <input
           type="file"
           accept="image/png,image/jpeg"
-          disabled={busy}
+          disabled={busy || disabled}
           aria-label="사진 추가"
           onChange={async (e) => {
             if (!e.target.files[0]) return;
             setBusy(true);
+            onBusyChange?.(true);
             setError("");
             try {
               const b = new FormData();
@@ -142,12 +144,13 @@ export function Photo({ value, onChange }) {
               setError(e.message);
             } finally {
               setBusy(false);
+              onBusyChange?.(false);
             }
           }}
         />
       </div>
       {value && (
-        <button type="button" onClick={() => onChange("")}>
+        <button type="button" disabled={busy || disabled} onClick={() => onChange("")}>
           사진 삭제
         </button>
       )}
@@ -230,10 +233,13 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
     [q, setQ] = useState(""),
     [cat, setCat] = useState(""),
     [message, setMessage] = useState("");
+  const [photoIndex, setPhotoIndex] = useState(0);
+  useEffect(() => setPhotoIndex(0), [selected]);
   const detail = useLoad(selected ? "/products/" + selected : null, [items]),
     saves = useSaves(user);
   const rooms = useLoad(user && selected ? "/rooms" : null, [selected]);
   const p = detail.data?.product;
+  const photos = p?.imageUrls?.length ? p.imageUrls : p?.imageUrl ? [p.imageUrl] : [];
   const safe = async (fn) => {
     setMessage("");
     try {
@@ -278,13 +284,14 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
           <>
             <div className="panel detail-grid">
               <div className="detail-image">
-                {p.imageUrl ? (
-                  <img src={p.imageUrl} className="thumb" alt={p.title} />
+                {photos.length ? (
+                  <img src={photos[photoIndex] || photos[0]} className="thumb" alt={p.title} />
                 ) : (
                   <div className="thumb placeholder">
                     <ShoppingCart size={60} />
                   </div>
                 )}
+                {photos.length > 1 && <div className="market-thumbnails">{photos.map((url, i) => <button key={url} type="button" aria-label={`상품 사진 ${i + 1}`} aria-pressed={photoIndex === i} className={photoIndex === i ? "selected" : ""} onClick={() => setPhotoIndex(i)}><img src={url} alt={`${p.title} ${i + 1}`}/></button>)}</div>}
               </div>
               <div>
                 <span className="badge">{p.category}</span>
@@ -293,9 +300,32 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
                 <p>
                   {detail.data.sellerName} · 상태 {p.conditionText || "미입력"}
                 </p>
-                <p className="description">{p.description}</p>
-                {p.status === "SOLD" && (
-                  <span className="badge">거래 완료</span>
+                {p.sizeText && <p>사이즈 · {p.sizeText}</p>}
+                <h3>상품 설명</h3><p className="description">{p.description}</p>
+                <div className="product-trade-info"><b>거래 방법</b>
+                  {p.shipping && <div><strong>택배</strong>{p.shippingIncluded ? <span>배송비 포함 · 무료배송</span> : <div>{[["일반택배", p.shippingFee], ["CU 반값택배", p.cuShippingFee], ["GS 반값택배", p.gsShippingFee]].filter(([,fee]) => fee != null).map(([name,fee]) => <p key={name}>{name} · 배송비 {fee.toLocaleString()}원</p>)}</div>}</div>}
+                  {p.directTrade && <div><strong>직거래</strong><span>직거래 장소 · {p.meetingPlace || "채팅으로 협의"}</span></div>}
+                  {p.shipping == null && p.directTrade == null && <p>거래 방법은 판매자와 채팅으로 확인해주세요.</p>}
+                </div>
+                <span className={"badge " + (p.status === "SOLD" ? "muted" : p.status === "RESERVED" ? "gold" : "")}>
+                  {p.status === "SOLD" ? "판매완료" : p.status === "RESERVED" ? "예약중" : "판매중"}
+                </span>
+                {user?.id === p.sellerId && p.status !== "SOLD" && (
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      safe(async () => {
+                        await api("/products/" + p.id + "/status", {
+                          method: "PUT",
+                          body: { status: p.status === "RESERVED" ? "SELLING" : "RESERVED" },
+                        });
+                        detail.reload();
+                        refresh();
+                      })
+                    }
+                  >
+                    {p.status === "RESERVED" ? "판매중으로 변경" : "예약중으로 변경"}
+                  </button>
                 )}
                 <div className="button-row">
                   {user?.id === p.sellerId ? (
@@ -460,7 +490,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
     );
   const shown = items.filter(
     (p) =>
-      (!cat || p.category === cat) &&
+      (!cat || p.category === cat || p.category?.split(/\s*\/\s*/).at(-1) === cat) &&
       [p.title, p.description].join(" ").includes(q),
   );
   return (
@@ -516,6 +546,8 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
               </div>
             )}
             <span className="badge">{p.category}</span>
+            {p.status === "RESERVED" && <span className="badge gold">예약중</span>}
+            {p.status === "SOLD" && <span className="badge muted">판매완료</span>}
             <h3>{p.title}</h3>
             <strong>{p.price.toLocaleString()}원</strong>
           </button>
@@ -525,98 +557,8 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
     </>
   );
 }
-function ProductForm({ initial, cancel, done }) {
-  const [image, setImage] = useState(initial?.imageUrl || ""),
-    [msg, setMsg] = useState(""),
-    [busy, setBusy] = useState(false);
-  return (
-    <>
-      <Title>{initial ? "상품 수정" : "상품 등록"}</Title>
-      <form
-        className="panel"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          try {
-            const b = Object.fromEntries(new FormData(e.currentTarget));
-            done(
-              await api(initial ? "/products/" + initial.id : "/products", {
-                method: initial ? "PUT" : "POST",
-                body: { ...b, price: Number(b.price), imageUrl: image },
-              }),
-            );
-          } catch (e) {
-            setMsg(e.message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="form-grid">
-          <Photo value={image} onChange={setImage} />
-          <div>
-            <Field label="상품명">
-              <input
-                name="title"
-                defaultValue={initial?.title}
-                required
-                maxLength={100}
-              />
-            </Field>
-            <Field label="카테고리">
-              <select name="category" defaultValue={initial?.category}>
-                {Object.entries(categories).map(([k, arr]) => (
-                  <optgroup label={k} key={k}>
-                    {arr.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-            <Field label="가격 (원)">
-              <input
-                name="price"
-                type="number"
-                min={0}
-                max={100000000}
-                defaultValue={initial?.price}
-                required
-              />
-            </Field>
-            <Field label="상품 상태">
-              <select
-                name="conditionText"
-                defaultValue={initial?.conditionText || "사용감 적음"}
-              >
-                {["새 상품", "사용감 적음", "사용감 있음"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="상품 설명">
-              <textarea
-                name="description"
-                defaultValue={initial?.description}
-                required
-                rows={5}
-                maxLength={3000}
-              />
-            </Field>
-          </div>
-        </div>
-        <Banner text={msg} />
-        <div className="form-actions">
-          <button type="button" onClick={cancel}>
-            취소
-          </button>
-          <button className="primary" disabled={busy}>
-            {busy ? "저장 중…" : "저장"}
-          </button>
-        </div>
-      </form>
-    </>
-  );
+function ProductForm(props) {
+  return <ProductEditor {...props} Photo={Photo} fallbackCategories={categories}/>;
 }
 export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
   const [detail, setDetail] = useState(
@@ -1735,24 +1677,29 @@ export function LostExtras({ item, user, chat, login, open, remove }) {
   const [ai, setAi] = useState(null),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState("");
+  const foundByOther = item.type === "FOUND" && user?.id !== item.userId;
   return (
     <>
+      {foundByOther && <ClaimPanel item={item} user={user} login={login} chat={chat} />}
+      {item.type === "FOUND" && user?.id === item.userId && <ClaimReview item={item} />}
       <div className="button-row">
         {user?.id !== item.userId && (
           <>
-            <button
-              className="primary"
-              onClick={() => {
-                if (!user) {
-                  login();
-                  return;
-                }
-                chat("LOST", item.id).catch((e) => setMsg(e.message));
-              }}
-            >
-              <MessageCircle size={17} />
-              작성자와 채팅
-            </button>
+            {!foundByOther && (
+              <button
+                className="primary"
+                onClick={() => {
+                  if (!user) {
+                    login();
+                    return;
+                  }
+                  chat("LOST", item.id).catch((e) => setMsg(e.message));
+                }}
+              >
+                <MessageCircle size={17} />
+                작성자와 채팅
+              </button>
+            )}
             <button
               className="outline"
               onClick={async () => {
@@ -1822,11 +1769,18 @@ export function LostExtras({ item, user, chat, login, open, remove }) {
                 key={x.item.id}
                 onClick={() => open(x.item)}
               >
-                <img
-                  className="product-photo"
-                  src={x.item.imageUrl}
-                  alt={x.item.title}
-                />
+                {x.item.imageUrl ? (
+                  <img
+                    className="product-photo"
+                    src={x.item.imageUrl}
+                    alt={x.item.title}
+                  />
+                ) : (
+                  <div className="product-photo locked-photo">
+                    <Shield size={24} />
+                    <small>사진은 소유 확인 후 공개</small>
+                  </div>
+                )}
                 <h3>{x.item.title}</h3>
                 <small>유사도 {x.score.toFixed(3)}</small>
               </button>
@@ -1834,6 +1788,362 @@ export function LostExtras({ item, user, chat, login, open, remove }) {
           </div>
         </section>
       )}
+    </>
+  );
+}
+const claimStatus = { PENDING: "확인 대기", APPROVED: "승인", REJECTED: "거절" };
+// Both sides press "전달 완료" after meeting; when both have, the item becomes 반환 완료.
+function Handover({ claim, me, reload }) {
+  const [msg, setMsg] = useState("");
+  const mineDone = me === "finder" ? claim.finderConfirmed : claim.claimantConfirmed;
+  const otherDone = me === "finder" ? claim.claimantConfirmed : claim.finderConfirmed;
+  if (claim.finderConfirmed && claim.claimantConfirmed)
+    return <p className="status-banner">반환 완료! 물건이 주인에게 돌아갔어요.</p>;
+  return (
+    <div className="handover">
+      {mineDone ? (
+        <span className="caption">전달 완료를 눌렀어요. 상대방 확인을 기다리고 있어요.</span>
+      ) : (
+        <button
+          className="primary"
+          onClick={async () => {
+            if (!confirm(me === "finder" ? "주인에게 물건을 전달했나요?" : "물건을 돌려받았나요?")) return;
+            try {
+              await api("/claims/" + claim.id + "/handover", { method: "POST" });
+              reload();
+            } catch (e) {
+              setMsg(e.message);
+            }
+          }}
+        >
+          <Check size={16} /> {me === "finder" ? "주인에게 전달 완료" : "물건 돌려받음"}
+        </button>
+      )}
+      {otherDone && !mineDone && <span className="caption">상대방은 이미 전달 완료를 눌렀어요.</span>}
+      {msg && <small className="field-error">{msg}</small>}
+    </div>
+  );
+}
+const when = (t) => (t ? String(t).replace("T", " ").slice(0, 16) : "");
+// Claimant side: answer the finder's question; photo and chat open only after approval.
+function ClaimPanel({ item, user, login, chat }) {
+  const [data, setData] = useState(null),
+    [answer, setAnswer] = useState(""),
+    [busy, setBusy] = useState(false),
+    [msg, setMsg] = useState(""),
+    [photo, setPhoto] = useState(null);
+  const load = useCallback(() => {
+    if (!user) return;
+    api("/lost/" + item.id + "/claims")
+      .then(setData)
+      .catch((e) => setMsg(e.message));
+  }, [item.id, user?.id]);
+  useEffect(load, [load]);
+  const claims = data?.claims || [];
+  const approved = claims.some((c) => c.status === "APPROVED");
+  const pending = claims.some((c) => c.status === "PENDING");
+  useEffect(() => {
+    if (!approved) return;
+    api("/lost/" + item.id)
+      .then((x) => setPhoto(x.imageUrl))
+      .catch(() => {});
+  }, [approved, item.id]);
+  const canAsk =
+    data && !approved && !pending && item.status === "ACTIVE" && data.remainingAttempts > 0;
+  return (
+    <section className="panel claim-panel">
+      <h3>
+        <Shield size={17} /> 내 물건인가요? 소유 확인
+      </h3>
+      <p className="caption">
+        습득물의 사진과 세부 특징은 주인 확인 전까지 공개되지 않아요. 습득자의
+        질문에 답하면 습득자가 확인 후 승인하고, 승인되면 사진과 채팅이 열려요.
+      </p>
+      {!user && (
+        <button className="primary" onClick={login}>
+          로그인하고 소유 확인 요청하기
+        </button>
+      )}
+      {approved && (
+        <>
+          <p className="status-banner">소유 확인이 승인됐어요. 만나서 물건을 최종 확인한 뒤 전달 완료를 눌러주세요.</p>
+          {photo && <img className="claim-photo" src={photo} alt={item.title} />}
+          <button
+            className="primary"
+            onClick={() => chat("LOST", item.id).catch((e) => setMsg(e.message))}
+          >
+            <MessageCircle size={17} />
+            습득자와 채팅
+          </button>
+          <Handover claim={claims.find((c) => c.status === "APPROVED")} me="claimant" reload={load} />
+        </>
+      )}
+      {pending && <p className="status-banner">습득자가 답변을 확인하고 있어요. 결과는 알림으로 알려드려요.</p>}
+      {canAsk && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!answer.trim()) {
+              setMsg("답변을 입력해주세요.");
+              return;
+            }
+            setBusy(true);
+            setMsg("");
+            try {
+              await api("/lost/" + item.id + "/claims", { method: "POST", body: { answer } });
+              setAnswer("");
+              load();
+            } catch (x) {
+              setMsg(x.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label={"질문: " + data.question}>
+            <textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              rows={3}
+              maxLength={1000}
+              placeholder="주인만 알 수 있는 내용을 구체적으로 적어주세요."
+            />
+          </Field>
+          <p className="caption">남은 요청 횟수 {data.remainingAttempts}회 · 거절되면 1회씩 차감돼요.</p>
+          <button className="primary" disabled={busy}>
+            {busy ? "보내는 중…" : "소유 확인 요청"}
+          </button>
+        </form>
+      )}
+      {data && !approved && !pending && data.remainingAttempts === 0 && (
+        <p className="field-error">확인 요청 횟수를 모두 사용했어요.</p>
+      )}
+      {data && !approved && !pending && item.status !== "ACTIVE" && (
+        <p className="caption">이미 주인을 찾은 습득물이에요.</p>
+      )}
+      {claims.length > 0 && (
+        <ul className="claim-history">
+          {claims.map((c) => (
+            <li key={c.id}>
+              <span className={"badge " + (c.status === "APPROVED" ? "gold" : c.status === "REJECTED" ? "muted" : "")}>
+                {claimStatus[c.status]}
+              </span>{" "}
+              <small>{when(c.createdAt)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Banner text={msg} />
+    </section>
+  );
+}
+// Finder side: compare each answer with the private features and decide.
+function ClaimReview({ item }) {
+  const [data, setData] = useState(null),
+    [msg, setMsg] = useState(""),
+    [busy, setBusy] = useState(null);
+  const load = useCallback(() => {
+    api("/lost/" + item.id + "/claims")
+      .then(setData)
+      .catch((e) => setMsg(e.message));
+  }, [item.id]);
+  useEffect(load, [load]);
+  const decide = async (c, approve) => {
+    if (
+      !confirm(
+        approve
+          ? c.claimantName + "님을 주인으로 승인할까요? 사진이 공개되고 채팅이 열려요."
+          : "이 요청을 거절할까요?",
+      )
+    )
+      return;
+    setBusy(c.id);
+    setMsg("");
+    try {
+      await api("/claims/" + c.id + (approve ? "/approve" : "/reject"), { method: "POST" });
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const claims = data?.claims || [];
+  return (
+    <section className="panel claim-panel">
+      <h3>
+        <Shield size={17} /> 소유 확인 요청 {claims.length ? claims.length + "건" : ""}
+        <button className="text-button" onClick={load}>
+          <RefreshCw size={14} /> 새로고침
+        </button>
+      </h3>
+      <p className="caption">
+        질문: {data?.question} · 내가 적은 확인용 특징:{" "}
+        <b>{item.hiddenFeatures || "입력하지 않음"}</b>
+      </p>
+      <p className="caption">
+        AI 유사도는 답변과 확인용 특징이 얼마나 비슷한지 보여주는 참고값이에요.
+        최종 판단은 직접 해주세요.
+      </p>
+      {data && !claims.length && <p className="caption">아직 요청이 없어요.</p>}
+      {claims.map((c) => (
+        <div className="claim-card" key={c.id}>
+          <div className="claim-head">
+            <b>{c.claimantName}</b>
+            <span className={"badge " + (c.status === "APPROVED" ? "gold" : c.status === "REJECTED" ? "muted" : "")}>
+              {claimStatus[c.status]}
+            </span>
+            <small>{when(c.createdAt)}</small>
+          </div>
+          <p className="claim-answer">“{c.answer}”</p>
+          <div className="claim-evidence">
+            <span>
+              AI 참고 유사도{" "}
+              <b>{c.aiScore != null ? Math.round(c.aiScore * 100) + " / 100" : "계산 안 됨"}</b>
+            </span>
+            {c.claimantPost ? (
+              <span>
+                요청자의 분실글 “{c.claimantPost.title}”
+                {c.claimantPost.matchScore != null && <> · 매칭 {c.claimantPost.matchScore.toFixed(1)}점</>}
+                {c.claimantPost.postedBeforeFound ? (
+                  <span className="badge gold">습득물 등록 전에 작성됨</span>
+                ) : (
+                  <span className="badge muted">습득물 등록 후 작성됨</span>
+                )}
+              </span>
+            ) : (
+              <span>요청자의 같은 분류 분실글 없음</span>
+            )}
+          </div>
+          {c.status === "PENDING" && (
+            <div className="button-row">
+              <button className="primary" disabled={busy === c.id} onClick={() => decide(c, true)}>
+                <Check size={16} /> 주인이 맞아요
+              </button>
+              <button className="outline" disabled={busy === c.id} onClick={() => decide(c, false)}>
+                거절
+              </button>
+            </div>
+          )}
+          {c.status === "APPROVED" && (
+            <>
+              <p className="caption">승인한 분이 채팅을 시작하면 채팅 목록에 표시돼요. 만나서 물건을 최종 확인해주세요.</p>
+              <Handover claim={c} me="finder" reload={load} />
+            </>
+          )}
+        </div>
+      ))}
+      <Banner text={msg} />
+    </section>
+  );
+}
+// match_config editor and feedback-based accuracy (report: 가중치를 코드 수정 없이 조정).
+const weightFields = [
+  ["nameWeight", "물품명"],
+  ["placeWeight", "장소"],
+  ["dateWeight", "날짜"],
+  ["categoryWeight", "카테고리"],
+  ["colorWeight", "색상"],
+  ["descriptionWeight", "설명"],
+];
+function AdminMatching() {
+  const config = useLoad("/admin/match-config"),
+    stats = useLoad("/admin/match-stats");
+  const [form, setForm] = useState(null),
+    [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (config.data) setForm(config.data);
+  }, [config.data]);
+  if (!form) return <Banner text={config.error || "불러오는 중…"} />;
+  const sum = weightFields.reduce((t, [k]) => t + Number(form[k] || 0), 0);
+  const num = (k) => (e) => setForm({ ...form, [k]: Number(e.target.value) });
+  const st = stats.data;
+  const pct = (v) => (v == null ? "피드백 없음" : v + "%");
+  return (
+    <>
+      <section className="panel">
+        <h3>매칭 가중치 (match_config)</h3>
+        <p className="caption">합계가 100이어야 저장돼요. 바꾼 값은 이후 계산부터 적용되고, 매일 새벽 4시에 진행 중인 게시글이 다시 계산돼요. AI 보정 기준은 물건명·설명의 의미 유사도에서 "관련 없음"으로 볼 값이에요 (평가 결과 0.3 권장, EVAL_RESULTS.md 참고).</p>
+        <div className="weight-grid">
+          {weightFields.map(([k, label]) => (
+            <label key={k} className="field">
+              <span>{label}</span>
+              <input type="number" min={0} max={100} value={form[k]} onChange={num(k)} />
+            </label>
+          ))}
+          <label className="field">
+            <span>최대 기간(일)</span>
+            <input type="number" min={1} max={365} value={form.maxDays} onChange={num("maxDays")} />
+          </label>
+          <label className="field">
+            <span>저장 기준(점)</span>
+            <input type="number" min={0} max={100} value={form.saveThreshold} onChange={num("saveThreshold")} />
+          </label>
+          <label className="field">
+            <span>알림 기준(점)</span>
+            <input type="number" min={0} max={100} value={form.notifyThreshold} onChange={num("notifyThreshold")} />
+          </label>
+          <label className="field">
+            <span>AI 보정 기준</span>
+            <input type="number" value={form.aiTextFloor ?? 0.3} readOnly title="서버 설정 app.match.ai-text-floor" />
+          </label>
+        </div>
+        <p className={sum === 100 ? "caption" : "field-error"}>가중치 합계 {sum} / 100 · 현재 버전 v{form.version} (저장하면 새 버전으로 기록돼요)</p>
+        <button
+          className="primary"
+          disabled={sum !== 100}
+          onClick={async () => {
+            try {
+              setForm(await api("/admin/match-config", { method: "PUT", body: form }));
+              setMsg("저장했어요.");
+            } catch (e) {
+              setMsg(e.message);
+            }
+          }}
+        >
+          저장
+        </button>
+        <Banner text={msg} />
+      </section>
+      <section className="panel">
+        <h3>
+          매칭 정확도 (사용자 피드백 기준)
+          <button className="text-button" onClick={stats.reload}>
+            <RefreshCw size={14} /> 새로고침
+          </button>
+        </h3>
+        {st && (
+          <>
+            <div className="stat-row">
+              <div><small>저장된 매칭</small><b>{st.total}</b></div>
+              <div><small>알림 보낸 매칭</small><b>{st.notified}</b></div>
+              <div><small>알림 정확도 ({st.notifyThreshold}점 이상)</small><b>{pct(st.all.notifyPrecision)}</b></div>
+              <div><small>전체 정확도</small><b>{pct(st.all.precision)}</b></div>
+            </div>
+            <table className="stat-table">
+              <thead>
+                <tr><th>엔진</th><th>매칭 수</th><th>맞아요</th><th>아니에요</th><th>정확도</th><th>알림 정확도</th></tr>
+              </thead>
+              <tbody>
+                {[["AI (의미 비교)", st.ai], ["규칙 (표 5-7)", st.rule]].map(([n, r]) => (
+                  <tr key={n}><td>{n}</td><td>{r.count}</td><td>{r.correct}</td><td>{r.wrong}</td><td>{pct(r.precision)}</td><td>{pct(r.notifyPrecision)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <table className="stat-table">
+              <thead>
+                <tr><th>점수 구간</th><th>매칭 수</th><th>맞아요</th><th>아니에요</th></tr>
+              </thead>
+              <tbody>
+                {st.bands.map((b) => (
+                  <tr key={b.band}><td>{b.band}점</td><td>{b.count}</td><td>{b.correct}</td><td>{b.wrong}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="caption">"맞아요"는 분실자가 "내 물건 맞아요"를 누르거나 소유 확인이 승인된 매칭이에요.</p>
+          </>
+        )}
+      </section>
     </>
   );
 }
@@ -1861,6 +2171,7 @@ export function AdminFull({ refresh }) {
           ["activity", "활동 등록"],
           ["support", "공지·FAQ"],
           ["reports", "신고 관리"],
+          ["matching", "매칭 설정·정확도"],
         ].map(([k, v]) => (
           <button
             className={tab === k ? "selected" : ""}
@@ -1872,6 +2183,7 @@ export function AdminFull({ refresh }) {
         ))}
       </div>
       <Banner text={msg || inquiries.error || reports.error} />
+      {tab === "matching" && <AdminMatching />}
       {tab === "inquiries" && (
         <section className="panel">
           {inquiries.data?.map((x) => (

@@ -30,12 +30,24 @@ picture=io.BytesIO();Image.new('RGB',(90,90),'black').save(picture,format='PNG')
 r=a.post(BASE+'/uploads',files={'file':('test.png',picture.getvalue(),'image/png')});ok(r.status_code==200,'image upload');image=r.json()['url']
 ok(requests.get(BASE.removesuffix('/api')+image).headers['Content-Type'].startswith('image/jpeg'),'safe normalized image served')
 today=datetime.date.today().isoformat();title='검정 이어폰 '+uuid.uuid4().hex[:8]
-x=dict(type='LOST',title=title,category='전자기기',subcategory='이어폰',location='도서관 2층',building='도서관',color='검정',itemDate=today,description='별 모양 스티커',imageUrl=image)
+x=dict(type='LOST',title=title,category='전자기기',subcategory='이어폰',location='학술정보관 2층',building='학술정보관',color='검정',itemDate=today,description='별 모양 스티커',imageUrl=image)
 r=a.post(BASE+'/lost',json=x);ok(r.status_code==201,'lost registration');lost=r.json()
 r=b.post(BASE+'/lost',json={**x,'type':'FOUND'});ok(r.status_code==201,'found registration');found=r.json()
-r=a.get(BASE+f"/lost/{lost['id']}/matches");ok(r.status_code==200 and r.json()==[],'AI disabled does not fabricate scores')
-ok(found['matchingStatus']=='PENDING','registration preserved while AI disabled')
-ok(len(a.get(BASE+'/notifications').json())==0 and len(b.get(BASE+'/notifications').json())==0,'no fabricated match notifications')
+ok(found['matchingStatus']=='PENDING','registration returns before background matching finishes')
+import time
+for _ in range(40):
+    if b.get(BASE+f"/lost/{found['id']}").json()['matchingStatus']=='COMPLETE':break
+    time.sleep(.25)
+detail=b.get(BASE+f"/lost/{found['id']}").json();ok(detail['matchingStatus']=='COMPLETE' and detail['matchingEngine']=='RULE','AI disabled falls back to the rule engine')
+r=a.get(BASE+f"/lost/{lost['id']}/matches");rows=r.json()
+ok(r.status_code==200 and len(rows)==1 and rows[0]['score']['scoringEngine']=='RULE' and rows[0]['score']['totalScore']==100,'rule engine scores an identical pair 100')
+ok('규칙 기반' in rows[0]['explanation']['summary'],'rule-engine results are labelled')
+ok(any(n['type']=='LOST_MATCH' for n in a.get(BASE+'/notifications').json()),'rule-engine match notifies')
+ok(a.post(BASE+f"/matches/{rows[0]['score']['id']}/feedback",json={'value':'CORRECT'}).json()['feedback']=='CORRECT','lost owner feedback saved')
+ok(b.post(BASE+f"/matches/{rows[0]['score']['id']}/feedback",json={'value':'WRONG'}).status_code==403,'only lost owner gives feedback')
+ok(a.post(BASE+'/lost',json={**x,'title':'다른 물건','color':'형광'}).status_code==400,'color must come from the code table')
+sim=a.post(BASE+'/lost/similar',json=dict(type='LOST',title=title,category='전자기기',building='학술정보관',itemDate=today,description='별 모양 스티커')).json()
+ok(any(s['item']['id']==lost['id'] and s['mine'] for s in sim['items']),'duplicate warning finds own similar post')
 ok(b.get(BASE+f"/lost/{lost['id']}/matches").status_code==403,'other owner denied match access')
 ok(b.post(BASE+f"/lost/{lost['id']}/resolve").status_code==403,'other owner cannot resolve')
 ok(a.post(BASE+'/lost',json=x).status_code==409,'duplicate registration blocked')

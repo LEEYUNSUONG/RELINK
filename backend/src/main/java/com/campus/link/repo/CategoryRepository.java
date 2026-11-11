@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Category; import org.springframework.data.jpa.repository.JpaRepository; public interface CategoryRepository extends JpaRepository<Category,Long>{ java.util.List<Category> findByCategoryTypeOrderBySortOrderAscIdAsc(String type); }

@@ -1,12 +1,31 @@
 package com.campus.link.entity;
+import com.fasterxml.jackson.annotation.*;
 import jakarta.persistence.*; import lombok.*; import java.time.*;
 @Entity @Data @NoArgsConstructor public class LostItem {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
  Long userId; String type; String title; String category; String subcategory; String location; String building; String color;
- LocalDate itemDate; String status="ACTIVE";
+ /** Lost: latest possible date (or the exact date). Found: the date it was found. */
+ LocalDate itemDate;
+ /** Lost only, optional: earliest possible date when the owner is unsure (range itemDateFrom..itemDate). */
+ LocalDate itemDateFrom;
+ /** Lost only, optional: up to two other buildings where it may have been lost (comma separated). */
+ String altBuildings;
+ /** ACTIVE(진행 중), MATCHED(주인 확인됨), RETURNED(반환 완료), RESOLVED(종료), DELETED. */
+ String status="ACTIVE";
  @Column(length=3000) String description;
- String imageUrl;
- @Transient String matchingStatus;
- @Transient String matchingMessage;
+ /** Raw photo path. Never serialized directly: a found item's photo is shown only to its finder and an approved claimant. */
+ @Getter(onMethod_=@JsonIgnore) String imageUrl;
+ /** Finder-only "features only the owner would know"; used to check ownership claims. */
+ @Column(length=1000) @Getter(onMethod_=@JsonIgnore) String hiddenFeatures;
+ /** Public question shown to people who claim a found item. */
+ @Column(length=200) String verificationQuestion;
+ /** Background matching state: PENDING, COMPLETE. Engine: AI or RULE (fallback). */
+ String matchingStatus; @Column(length=500) String matchingMessage; String matchingEngine; LocalDateTime matchedAt;
+ /** Who is viewing: OWNER, CLAIMANT (approved claim) or null. Set per request; hidden by default. */
+ @Transient @Getter(onMethod_=@JsonIgnore) @Setter(onMethod_=@JsonIgnore) String viewer;
  LocalDateTime createdAt=LocalDateTime.now();
+
+ @JsonProperty("photoHidden") public boolean photoHidden(){return "FOUND".equals(type)&&imageUrl!=null&&!imageUrl.isBlank()&&viewer==null;}
+ @JsonProperty("imageUrl") public String visibleImageUrl(){return photoHidden()?null:imageUrl;}
+ @JsonProperty("hiddenFeatures") public String visibleHiddenFeatures(){return "OWNER".equals(viewer)?hiddenFeatures:null;}
 }

@@ -9,11 +9,11 @@ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:8080',runScri
 const w=dom.window;w.scrollTo=()=>{};w.confirm=()=>false;w.prompt=()=>null;w.EventSource=class{addEventListener(){}close(){}};
 let logged=true;
 const user={id:1,name:'테스트 학생',username:'testuser',email:'test@example.com',role:'ADMIN',department:'컴퓨터소프트웨어과',university:'연성대학교',interests:'IT',notifyChat:true,notifyMatch:true,notifyActivity:true};
-const product={id:1,sellerId:2,title:'중고 노트북',category:'디지털·가전 / 노트북',price:120000,description:'테스트 상품',status:'SELLING'};
+const product={id:1,sellerId:2,title:'중고 노트북',category:'디지털·가전 / 노트북',price:120000,description:'테스트 상품',status:'SELLING',shipping:true,directTrade:false,shippingIncluded:false,shippingFee:3500,sizeText:'250mm',imageUrls:['/api/uploads/photo-a.jpg','/api/uploads/photo-b.jpg']};
 const activity={id:1,title:'웹 공모전',type:'공모전',field:'IT·개발',summary:'테스트 설명',deadline:'2027-12-31',sourceUrl:'https://example.com'};
 const item={id:1,userId:1,title:'검정 지갑',type:'LOST',category:'패션·잡화',subcategory:'지갑',color:'검정',description:'특징',location:'도서관',itemDate:'2026-11-08',status:'ACTIVE'};
 const team={id:1,leaderId:1,title:'공모전 발표팀',content:'모집',roles:'기획|발표',recruitCount:3,status:'RECRUITING'};
-const fixtures={'/api/me':user,'/api/products':[product],'/api/products/1':{product,sellerName:'판매자',reviews:[]},'/api/lost':[item],'/api/lost/1/matches':[], '/api/opportunities':[activity],'/api/teams':[team],'/api/notifications':[], '/api/bookmarks':[],'/api/rooms':[], '/api/support':[{id:1,kind:'NOTICE',title:'이용 안내',content:'내용',createdAt:'2026-11-09T00:00:00'}],'/api/inquiries':[], '/api/blocks':[], '/api/applications':[], '/api/teams/1/applicants':[], '/api/admin/inquiries':[], '/api/admin/reports':[], '/api/popular-keywords':[{keyword:'노트북',count:5}], '/api/recommendations':{engine:'RULES',items:[{activity,score:.5}]},'/api/public-config':{emailVerificationRequired:false},'/api/csrf':{headerName:'X-CSRF-TOKEN',token:'test'}};
+const fixtures={'/api/codes':{categories:[{name:'의류·잡화',subs:['지갑']}],colors:[{name:'검정'}],places:['학술정보관']},'/api/market-codes':{'디지털·가전':['노트북','이어폰']},'/api/me':user,'/api/products':[product],'/api/products/1':{product,sellerName:'판매자',reviews:[]},'/api/lost':[item],'/api/lost/1/matches':[], '/api/opportunities':[activity],'/api/teams':[team],'/api/notifications':[], '/api/bookmarks':[],'/api/rooms':[], '/api/support':[{id:1,kind:'NOTICE',title:'이용 안내',content:'내용',createdAt:'2026-11-09T00:00:00'}],'/api/inquiries':[], '/api/blocks':[], '/api/applications':[], '/api/teams/1/applicants':[], '/api/admin/inquiries':[], '/api/admin/reports':[], '/api/popular-keywords':[{keyword:'노트북',count:5}], '/api/recommendations':{engine:'RULES',items:[{activity,score:.5}]},'/api/public-config':{emailVerificationRequired:false},'/api/csrf':{headerName:'X-CSRF-TOKEN',token:'test'}};
 w.fetch=async(url,opts={})=>{if(url==='/api/auth/logout'){logged=false;return {ok:true,status:204}}return {ok:!(url==='/api/me'&&!logged),status:url==='/api/me'&&!logged?401:200,json:async()=>fixtures[url]??[]}};
 w.eval(fs.readFileSync(bundle,'utf8'));
 const delay=()=>new Promise(r=>setTimeout(r,70));let count=0;
@@ -22,7 +22,15 @@ async function click(label){const b=[...w.document.querySelectorAll('button')].f
 function has(text){ok(w.document.body.textContent.includes(text),'render '+text)}
 (async()=>{
  for(let n=0;n<30&&!w.document.body.textContent.includes('연성대학교');n++)await delay();has('연성대학교');
- await click('중고거래');has('중고 노트북');await click('상품 등록');has('가격 (원)');
+ await click('중고거래');has('중고 노트북');
+ w.document.querySelector('.product-click').click();await delay();has('배송비 3,500원');has('250mm');
+ ok(w.document.querySelectorAll('.market-thumbnails button').length===2,'product photo thumbnails');await click('상품 사진 2');
+ ok(w.document.querySelector('.detail-image > img').src.endsWith('photo-b.jpg'),'photo carousel selection');
+ await click('중고거래 목록');product.shipping=false;product.directTrade=true;product.meetingPlace='연성대학교 정문';
+ w.document.querySelector('.product-click').click();await delay();has('직거래 장소 · 연성대학교 정문');ok(!w.document.querySelector('.product-trade-info').textContent.includes('일반택배'),'direct-only hides shipping');
+ await click('중고거래 목록');product.shipping=true;product.shippingIncluded=true;
+ w.document.querySelector('.product-click').click();await delay();has('배송비 포함 · 무료배송');has('직거래 장소 · 연성대학교 정문');
+ await click('중고거래 목록');await click('상품 등록');has('가격 (원)');
  await click('홈');await click('분실물');has('검정 지갑');
  await click('공모전 · 이벤트');has('웹 공모전');
  await click('팀 모집');has('공모전 발표팀');await click('팀 만들기');has('모집 역할');

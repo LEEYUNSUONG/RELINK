@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.*; import java.util.*;
 @RestController @RequestMapping("/api") @RequiredArgsConstructor public class ApiController {
  private final UserRepository users; private final LostItemRepository lost; private final MatchResultRepository matches;
- private final NotificationRepository notices; private final MatchingService matching;
+ private final NotificationRepository notices; private final MatchingService matching; private final ClaimService claims; private final CodeService codes;
  private final EmailService emailService; @org.springframework.beans.factory.annotation.Value("${app.email.require-verification:false}") boolean requireEmail; private final BCryptPasswordEncoder encoder; private final SecurityContextRepository contexts;
  private final ProductRepository products; private final OpportunityRepository opps; private final TeamRepository teams; private final TeamMemberRepository members;
  public record Signup(@NotBlank @Pattern(regexp="[A-Za-z0-9]{4,30}",message="아이디는 영문·숫자 4~30자로 입력해주세요.") String username,
@@ -23,7 +23,9 @@ import java.time.*; import java.util.*;
  public record ItemInput(@NotBlank @Pattern(regexp="LOST|FOUND") String type,@NotBlank @Size(max=100) String title,
  @NotBlank @Size(max=100) String category,@Size(max=100) String subcategory,@NotBlank @Size(max=100) String location,@Size(max=100) String building,
  @NotBlank @Size(max=50) String color,@NotNull @PastOrPresent(message="오늘 이후 날짜는 선택할 수 없습니다.") LocalDate itemDate,
- @NotBlank @Size(max=3000) String description,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]+\\.jpg$",message="사진을 다시 업로드해주세요.") String imageUrl){}
+ @NotBlank @Size(max=3000) String description,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]+\\.jpg$",message="사진을 다시 업로드해주세요.") String imageUrl,
+ @Size(max=1000) String hiddenFeatures,@Size(max=200) String verificationQuestion,
+ LocalDate itemDateFrom,@Size(max=2,message="다른 장소 후보는 2곳까지 선택할 수 있어요.") List<@Size(max=100) String> altBuildings){}
  Long uid(Authentication a){Long id=Long.valueOf(a.getName());if(!users.findById(id).map(u->"ACTIVE".equals(u.getStatus())).orElse(false))throw new FieldError("auth","사용할 수 없는 계정입니다.",401);return id;}
  User account(Authentication a){var u=users.findById(uid(a)).orElseThrow();if(!"ACTIVE".equals(u.getStatus()))throw new FieldError("auth","사용할 수 없는 계정입니다.",401);return u;}
  LostItem item(Long id){return lost.findById(id).orElseThrow(()->new FieldError("id","게시글을 찾을 수 없습니다.",404));}
@@ -45,22 +47,45 @@ import java.time.*; import java.util.*;
  @GetMapping("/me") public User me(Authentication a){return account(a);}
  public record Profile(@NotBlank @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]{36}\\.jpg$") String profileImage){}
  @PutMapping("/me") public User profile(@Valid @RequestBody Profile p,Authentication a){var u=account(a);u.setName(p.name);u.setUniversity(p.university);u.setDepartment(p.department);u.setInterests(p.interests);u.setProfileImage(p.profileImage);return users.save(u);}
- @GetMapping("/lost") public List<LostItem> list(){return lost.findAllByOrderByIdDesc().stream().filter(i->!"DELETED".equals(i.getStatus())).toList();}
- @GetMapping("/lost/{id}") public LostItem detail(@PathVariable Long id){var i=item(id);if("DELETED".equals(i.getStatus()))throw new FieldError("id","삭제된 게시글입니다.",404);return i;}
+ /** Search (report API 2.2): optional type, category, building, date range and keyword filters. */
+ @GetMapping("/lost") public List<LostItem> list(@RequestParam(required=false) String type,@RequestParam(required=false) String category,@RequestParam(required=false) String location,
+  @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,@RequestParam(required=false) String q,Authentication a){
+  String keyword=q==null?"":q.trim().toLowerCase(Locale.ROOT);
+  return claims.view(lost.findAllByOrderByIdDesc().stream().filter(i->!"DELETED".equals(i.getStatus()))
+   .filter(i->type==null||type.isBlank()||type.equals(i.getType())).filter(i->category==null||category.isBlank()||category.equals(i.getCategory()))
+   .filter(i->location==null||location.isBlank()||location.equals(i.getBuilding())||(i.getLocation()!=null&&i.getLocation().startsWith(location)))
+   .filter(i->from==null||(i.getItemDate()!=null&&!i.getItemDate().isBefore(from))).filter(i->to==null||(i.getItemDate()!=null&&!i.getItemDate().isAfter(to)))
+   .filter(i->keyword.isEmpty()||(i.getTitle()+" "+i.getDescription()+" "+i.getLocation()).toLowerCase(Locale.ROOT).contains(keyword)).toList(),claims.viewerId(a));
+ }
+ @GetMapping("/lost/{id}") public LostItem detail(@PathVariable Long id,Authentication a){var i=item(id);if("DELETED".equals(i.getStatus()))throw new FieldError("id","삭제된 게시글입니다.",404);return claims.view(i,claims.viewerId(a));}
  @PostMapping("/lost") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
  public LostItem register(@Valid @RequestBody ItemInput b,Authentication a){
   boolean duplicate=lost.findAll().stream().anyMatch(i->i.getUserId().equals(uid(a))&&i.getType().equals(b.type)&&i.getTitle().equals(b.title)&&i.getItemDate().equals(b.itemDate)&&i.getLocation().equals(b.location)&&"ACTIVE".equals(i.getStatus()));
   if(duplicate)throw new FieldError("title","같은 물건을 이미 등록했어요. 기존 게시글을 확인해주세요.",409);
-  var i=new LostItem();i.setUserId(uid(a));i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(b.location);i.setBuilding(b.building);i.setColor(b.color);i.setItemDate(b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);lost.saveAndFlush(i);
-  try{var summary=matching.match(i);i.setMatchingStatus(String.valueOf(summary.get("status")));i.setMatchingMessage(String.valueOf(summary.get("message")));}
-  catch(MatchingService.Unavailable e){i.setMatchingStatus("PENDING");i.setMatchingMessage("게시글은 등록됐지만 AI 점수를 계산하지 못했어요. 상세 화면의 AI 점수 다시 계산으로 재시도해주세요.");}
+  if(!codes.validCategory(b.category,b.subcategory))throw new FieldError("category","목록에 있는 분류를 선택해주세요.");
+  if(!codes.validColor(b.color))throw new FieldError("color","목록에 있는 색상을 선택해주세요.");
+  if(b.building!=null&&!b.building.isBlank()&&!codes.validPlace(b.building))throw new FieldError("location","목록에 있는 장소를 선택해주세요.");
+  var alts=b.altBuildings==null?List.<String>of():b.altBuildings.stream().filter(x->x!=null&&!x.isBlank()&&!x.equals(b.building)).distinct().toList();
+  if(alts.stream().anyMatch(x->!codes.validPlace(x)))throw new FieldError("altBuildings","목록에 있는 장소를 선택해주세요.");
+  if(b.itemDateFrom!=null&&(b.itemDateFrom.isAfter(b.itemDate)||b.itemDateFrom.isBefore(b.itemDate.minusDays(30))))throw new FieldError("itemDateFrom","시작일은 분실일 이전 30일 이내로 선택해주세요.");
+  var i=new LostItem();i.setUserId(uid(a));i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(b.location);i.setBuilding(b.building);i.setColor(b.color);i.setItemDate(b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);
+  if("FOUND".equals(b.type)){i.setHiddenFeatures(blank(b.hiddenFeatures));i.setVerificationQuestion(blank(b.verificationQuestion));}
+  else{if(b.itemDateFrom!=null&&b.itemDateFrom.isBefore(b.itemDate))i.setItemDateFrom(b.itemDateFrom);if(!alts.isEmpty())i.setAltBuildings(String.join(",",alts));}
+  i.setMatchingStatus("PENDING");i.setMatchingMessage("비슷한 물건을 찾고 있어요…");
+  lost.saveAndFlush(i);i.setViewer("OWNER");
+  // Matching runs in the background so registration never waits on the AI model.
+  matching.matchLater(i.getId());
   return i;
  }
  @DeleteMapping("/lost/{id}") public void deleteLost(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);i.setStatus("DELETED");lost.save(i);}
- @PostMapping("/lost/{id}/resolve") public LostItem resolve(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);i.setStatus("RESOLVED");return lost.save(i);}
- @GetMapping("/lost/{id}/matches") public Object matches(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);if(!"ACTIVE".equals(i.getStatus()))return List.of();return matches.findByLostIdOrFoundIdOrderByTotalScoreDesc(id,id).stream().filter(m->"ACTIVE".equals(item(m.getLostId()).getStatus())&&"ACTIVE".equals(item(m.getFoundId()).getStatus())).map(m->Map.of("score",m,"item",item(m.getLostId().equals(id)?m.getFoundId():m.getLostId()))).toList();}
+ @PostMapping("/lost/{id}/resolve") public LostItem resolve(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);i.setStatus("RESOLVED");var saved=lost.save(i);saved.setViewer("OWNER");return saved;}
+ @GetMapping("/lost/{id}/matches") public Object matches(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);if(!"ACTIVE".equals(i.getStatus()))return List.of();return matches.findByLostIdOrFoundIdOrderByTotalScoreDesc(id,id).stream().filter(m->"ACTIVE".equals(item(m.getLostId()).getStatus())&&"ACTIVE".equals(item(m.getFoundId()).getStatus())).map(m->{var l=item(m.getLostId());var f=item(m.getFoundId());var row=new LinkedHashMap<String,Object>();row.put("score",m);row.put("item",claims.view(m.getLostId().equals(id)?f:l,uid(a)));
+   // Legacy rows from the old rule engine used other weights; explain only current AI/RULE rows.
+   if("AI".equals(m.getScoringEngine())||("RULE".equals(m.getScoringEngine())&&m.getWeights()!=null))row.put("explanation",MatchExplainer.explain(m,l,f));
+   row.put("canGiveFeedback",l.getUserId().equals(uid(a)));return row;}).toList();}
+ static String blank(String s){return s==null||s.isBlank()?null:s.trim();}
  @GetMapping("/notifications") public Object notifications(Authentication a){return notices.findByUserIdOrderByCreatedAtDesc(uid(a));}
- @PostMapping("/lost/{id}/matches") public Object refreshMatches(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);try{var summary=matching.match(i);return Map.of("summary",summary,"matches",matches(id,a));}catch(MatchingService.Unavailable e){throw new FieldError("ai","AI 서버가 준비되지 않았습니다. 게시글과 이전 결과는 보존되며, 잠시 후 다시 계산해주세요.",503);}}
+ @PostMapping("/lost/{id}/matches") public Object refreshMatches(@PathVariable Long id,Authentication a){var i=item(id);owner(i,a);var summary=matching.match(i);return Map.of("summary",summary,"matches",matches(id,a));}
  @PutMapping("/notifications/{id}/read") public void read(@PathVariable Long id,Authentication a){var n=notices.findById(id).orElseThrow();if(!n.getUserId().equals(uid(a)))throw new FieldError("id","권한이 없습니다.",403);n.setReadFlag(true);notices.save(n);}
  @GetMapping("/products") public Object products(){return products.findAll().stream().filter(p->!"DELETED".equals(p.getStatus())).toList();}
  @GetMapping("/opportunities") public Object opportunities(){return opps.findAllByOrderByDeadlineAsc();}

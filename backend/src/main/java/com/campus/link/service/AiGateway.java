@@ -29,9 +29,18 @@ import com.campus.link.entity.*; import com.campus.link.repo.*; import com.faste
   }
   return p;
  }
- public Map<?,?> compare(LostItem lost,LostItem found){
+ public Map<?,?> compare(LostItem lost,LostItem found){return compare(lost,found,CONFIG);}
+ public Map<?,?> compare(LostItem lost,LostItem found,Map<String,Object> config){
   if(!enabled)throw new IllegalStateException("AI disabled");
-  return client.post().uri("/compare").body(Map.of("lost",payload(lost,found,-9998),"found",payload(found,lost,-9999),"config",CONFIG)).retrieve().body(Map.class);
+  return client.post().uri("/compare").body(Map.of("lost",payload(lost,found,-9998),"found",payload(found,lost,-9999),"config",config)).retrieve().body(Map.class);
+ }
+ /** Zero-shot photo classification against the given English prompts (SigLIP image-text similarity). */
+ public Map<?,?> classify(String url,List<String> categoryPrompts,List<String> colorPrompts){
+  if(!enabled)throw new IllegalStateException("AI disabled");
+  if(url==null||!url.matches("/api/uploads/[a-f0-9-]{36}\\.jpg"))throw new IllegalArgumentException("No image");
+  var f=new LinkedMultiValueMap<String,Object>();f.add("image",new FileSystemResource(root.resolve(url.substring(13))));
+  try{f.add("labels",json.writeValueAsString(Map.of("categories",categoryPrompts,"colors",colorPrompts)));}catch(Exception e){throw new IllegalStateException(e);}
+  return client.post().uri("/classify").contentType(MediaType.MULTIPART_FORM_DATA).body(f).retrieve().body(Map.class);
  }
  public Map<?,?> rank(String query,List<Map<String,Object>> docs){if(!enabled)throw new IllegalStateException("AI disabled");return client.post().uri("/rank").body(Map.of("query",query,"documents",docs)).retrieve().body(Map.class);}
  public double[] vector(String url){if(!enabled)throw new IllegalStateException("AI disabled");if(url==null||!url.matches("/api/uploads/[a-f0-9-]{36}\\.jpg"))throw new IllegalArgumentException("No image");try{var old=cache.findById(url);if(old.isPresent())return json.readValue(old.get().getVectorJson(),double[].class);var f=new LinkedMultiValueMap<String,Object>();f.add("image",new FileSystemResource(root.resolve(url.substring(13))));Map<?,?> body=client.post().uri("/embedding").contentType(MediaType.MULTIPART_FORM_DATA).body(f).retrieve().body(Map.class);var e=new ImageEmbedding();e.setImageUrl(url);e.setModel(String.valueOf(body.get("model")));e.setVectorJson(json.writeValueAsString(body.get("vector")));cache.save(e);return json.readValue(e.getVectorJson(),double[].class);}catch(Exception e){throw new IllegalStateException("AI connection failed",e);}}

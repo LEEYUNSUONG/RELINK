@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix='relink-services-') as td:
   r=owner.get(BASE+'/api/recommendations').json();ok(r['engine']=='AI' and r['model']=='TEST-DOUBLE-NOT-AI' and r['items'][0]['score']==.75,'AI ranking HTTP contract')
   def upload(s):
    b=io.BytesIO();Image.new('RGB',(20,20),'black').save(b,format='PNG');return s.post(BASE+'/api/uploads',files={'file':('image.png',b.getvalue(),'image/png')}).json()['url']
-  u1=upload(owner);u2=upload(admin);b={'type':'LOST','title':'검정 지갑','category':'의류·잡화','subcategory':'지갑','location':'도서관','building':'도서관','color':'검정','itemDate':str(datetime.date.today()),'description':'별 스티커','imageUrl':u1}
+  u1=upload(owner);u2=upload(admin);b={'type':'LOST','title':'검정 지갑','category':'의류·잡화','subcategory':'지갑','location':'학술정보관','building':'학술정보관','color':'검정','itemDate':str(datetime.date.today()),'description':'별 스티커','imageUrl':u1}
   lost=owner.post(BASE+'/api/lost',json=b).json()
   stream=owner.get(BASE+'/api/events',stream=True,timeout=(3,5));lines=stream.iter_lines(chunk_size=1);ok(next(lines)==b'event:ready','SSE stream ready');next(lines);next(lines)
   found=admin.post(BASE+'/api/lost',json={**b,'type':'FOUND','imageUrl':u2}).json()

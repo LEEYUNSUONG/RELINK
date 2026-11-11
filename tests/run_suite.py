@@ -25,6 +25,6 @@ if __name__=="__main__":
   finally:stop(p,log)
   p,log=start(td,['--app.admin.username=integrationadmin'])
   try:
-   for test in ['integration.py','community_integration.py']:
+   for test in ['integration.py','community_integration.py','claim_integration.py','upload_integration.py','market_integration.py']:
     subprocess.run([sys.executable,str(ROOT/'tests'/test)],env={**os.environ,'BASE_URL':BASE},check=True)
   finally:stop(p,log)

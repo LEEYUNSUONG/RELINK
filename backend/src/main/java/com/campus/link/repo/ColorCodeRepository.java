@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.ColorCode; import org.springframework.data.jpa.repository.JpaRepository; public interface ColorCodeRepository extends JpaRepository<ColorCode,Long>{ java.util.List<ColorCode> findAllByOrderByIdAsc(); java.util.Optional<ColorCode> findByName(String name); }

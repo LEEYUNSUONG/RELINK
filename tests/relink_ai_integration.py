@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='relink-real-ai-') as td:
         r=a.post(BASE+'/api/ai/check',json=dict(imageUrl=image,text='검정색 이어폰 케이스'),timeout=180);ok(r.ok,'real photo/text check')
         review=r.json();ok(review['available'] and isinstance(review['score'],(float,int)) and review['calibrated'] is False,'photo review returns honest numeric reference')
         today=datetime.date.today()
-        item=dict(type='LOST',title='검정 무선 이어폰',category='전자기기',subcategory='이어폰',location='도서관 2층',building='도서관',color='검정',itemDate=today.isoformat(),description='케이스에 별 스티커가 붙어 있습니다.',imageUrl=image)
+        item=dict(type='LOST',title='검정 무선 이어폰',category='전자기기',subcategory='이어폰',location='학술정보관 2층',building='학술정보관',color='검정',itemDate=today.isoformat(),description='케이스에 별 스티커가 붙어 있습니다.',imageUrl=image)
         r=a.post(BASE+'/api/lost',json=item,timeout=180);ok(r.status_code==201,'lost saved');lost=r.json()
         r=b.post(BASE+'/api/lost',json={**item,'type':'FOUND'},timeout=180);ok(r.status_code==201 and r.json()['matchingStatus']=='COMPLETE','found triggers actual AI matching');found=r.json()
         matches=a.get(BASE+f'/api/lost/{lost["id"]}/matches').json();score=next(m['score'] for m in matches if m['item']['id']==found['id'])

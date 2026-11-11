@@ -1,8 +1,21 @@
-param([ValidateSet('start','stop','ai')][string]$Action = 'start')
+﻿param([ValidateSet('start','stop','ai')][string]$Action = 'start')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $local = Join-Path $PSScriptRoot '.local'
 New-Item -ItemType Directory -Force $local | Out-Null
+if ($Action -eq 'stop') {
+    foreach ($name in 'web','ai') {
+        $record = Join-Path $local "$name.process.json"
+        if (Test-Path $record) {
+            $saved = Get-Content $record -Raw | ConvertFrom-Json
+            $existing = Get-Process -Id $saved.Id -ErrorAction SilentlyContinue
+            if ($existing -and $existing.StartTime.ToUniversalTime() -eq ([DateTime]$saved.StartTime).ToUniversalTime()) { & taskkill.exe /PID $saved.Id /T /F | Out-Null }
+            Remove-Item -LiteralPath $record
+        }
+    }
+    Write-Host 'RELINK test AI stopped. MySQL data is preserved.'
+    exit
+}
 $settingsPath = Join-Path $local 'runtime.json'
 if (!(Test-Path $settingsPath)) {
     $secure = Read-Host 'MySQL relink_app password' -AsSecureString
@@ -28,19 +41,6 @@ function Start-OwnedProcess($name, $exe, $arguments) {
     }
     $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $local "$name.log") -RedirectStandardError (Join-Path $local "$name.err.log") -PassThru
     @{Id=$process.Id;StartTime=$process.StartTime.ToUniversalTime().ToString('o')} | ConvertTo-Json | Set-Content $record
-}
-if ($Action -eq 'stop') {
-    foreach ($name in 'web','ai') {
-        $record = Join-Path $local "$name.process.json"
-        if (Test-Path $record) {
-            $saved = Get-Content $record -Raw | ConvertFrom-Json
-            $existing = Get-Process -Id $saved.Id -ErrorAction SilentlyContinue
-            if ($existing -and $existing.StartTime.ToUniversalTime() -eq ([DateTime]$saved.StartTime).ToUniversalTime()) { & taskkill.exe /PID $saved.Id /T /F | Out-Null }
-            Remove-Item -LiteralPath $record
-        }
-    }
-    Write-Host 'RELINK test AI stopped. MySQL data is preserved.'
-    exit
 }
 $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
 if (!(Test-Path $python)) { throw 'Run python -m venv .venv and install ai/requirements.txt first.' }

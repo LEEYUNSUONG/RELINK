@@ -3,14 +3,18 @@ import org.springframework.web.bind.annotation.*; import org.springframework.web
 import org.springframework.http.*; import org.springframework.core.io.*; import javax.imageio.ImageIO; import java.awt.image.BufferedImage; import java.awt.Color;
 import java.nio.file.*; import java.util.*; import java.io.*;
 @RestController @RequestMapping("/api/uploads") public class UploadController {
- private final Path directory;
- public UploadController(@Value("${app.upload-dir}") String d)throws IOException{directory=Path.of(d).toAbsolutePath().normalize();Files.createDirectories(directory);}
+ private final Path directory; private final com.campus.link.repo.LostItemRepository items; private final com.campus.link.service.ClaimService claims;
+ public UploadController(@Value("${app.upload-dir}") String d,com.campus.link.repo.LostItemRepository items,com.campus.link.service.ClaimService claims)throws IOException{directory=Path.of(d).toAbsolutePath().normalize();Files.createDirectories(directory);this.items=items;this.claims=claims;}
  @PostMapping public Object upload(@RequestParam MultipartFile file)throws IOException{
   if(file.isEmpty()||file.getSize()>5*1024*1024)throw new ApiErrors.FieldError("imageUrl","5MB 이하 이미지를 선택해주세요.");
   BufferedImage input;
-  try(var stream=ImageIO.createImageInputStream(file.getInputStream())){var readers=ImageIO.getImageReaders(stream);if(!readers.hasNext())throw new ApiErrors.FieldError("imageUrl","JPG 또는 PNG 이미지를 선택해주세요.");var reader=readers.next();try{reader.setInput(stream);if((long)reader.getWidth(0)*reader.getHeight(0)>20_000_000)throw new ApiErrors.FieldError("imageUrl","이미지는 2천만 화소 이하로 올려주세요.");input=reader.read(0);}finally{reader.dispose();}}
-  int w=input.getWidth(),h=input.getHeight();double scale=Math.min(1,1600.0/Math.max(w,h));var output=new BufferedImage((int)(w*scale),(int)(h*scale),BufferedImage.TYPE_INT_RGB);var g=output.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,output.getWidth(),output.getHeight());g.drawImage(input,0,0,output.getWidth(),output.getHeight(),null);g.dispose();
+  try(var stream=ImageIO.createImageInputStream(file.getInputStream())){var readers=ImageIO.getImageReaders(stream);if(!readers.hasNext())throw new ApiErrors.FieldError("imageUrl","JPG 또는 PNG 이미지를 선택해주세요.");var reader=readers.next();try{reader.setInput(stream);if((long)reader.getWidth(0)*reader.getHeight(0)>20_000_000)throw new ApiErrors.FieldError("imageUrl","이미지는 2천만 화소 이하로 올려주세요.");input=reader.read(0);}finally{reader.dispose();}}catch(IOException|IllegalArgumentException e){throw new ApiErrors.FieldError("imageUrl","손상된 이미지입니다. 다른 JPG 또는 PNG 이미지를 선택해주세요.");}
+  int w=input.getWidth(),h=input.getHeight();double scale=Math.min(1,1600.0/Math.max(w,h));var output=new BufferedImage(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),BufferedImage.TYPE_INT_RGB);var g=output.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,output.getWidth(),output.getHeight());g.drawImage(input,0,0,output.getWidth(),output.getHeight(),null);g.dispose();
   String name=UUID.randomUUID()+".jpg";ImageIO.write(output,"jpg",directory.resolve(name).toFile());return Map.of("url","/api/uploads/"+name);
  }
- @GetMapping("/{name}") public ResponseEntity<Resource> image(@PathVariable String name){if(!name.matches("[a-f0-9-]{36}\\.jpg"))return ResponseEntity.notFound().build();Path p=directory.resolve(name);if(!Files.isRegularFile(p))return ResponseEntity.notFound().build();return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).header("X-Content-Type-Options","nosniff").body(new FileSystemResource(p));}
+ @GetMapping("/{name}") public ResponseEntity<Resource> image(@PathVariable String name,org.springframework.security.core.Authentication a){if(!name.matches("[a-f0-9-]{36}\\.jpg"))return ResponseEntity.notFound().build();
+  // A found item's photo file is served only to its finder and an approved claimant, even if the URL leaks.
+  var post=items.findFirstByImageUrl("/api/uploads/"+name);
+  if(post.isPresent()&&claims.view(post.get(),claims.viewerId(a)).photoHidden())return ResponseEntity.notFound().build();
+  Path p=directory.resolve(name);if(!Files.isRegularFile(p))return ResponseEntity.notFound().build();return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).header("X-Content-Type-Options","nosniff").body(new FileSystemResource(p));}
 }

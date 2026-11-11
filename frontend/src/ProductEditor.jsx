@@ -1,0 +1,104 @@
+import React, { useState, useRef, useEffect } from "react";
+import { api } from "./client";
+import { Sparkles, X, Check } from "lucide-react";
+
+const emptyFees = { shippingFee: "", cuShippingFee: "", gsShippingFee: "" };
+const feeLabels = { shippingFee: "일반택배", cuShippingFee: "CU 반값택배", gsShippingFee: "GS 반값택배" };
+
+export default function ProductEditor({ initial, cancel, done, Photo, fallbackCategories }) {
+  const [catalog, setCatalog] = useState(fallbackCategories);
+  const initialParts = initial?.category?.split(/\s*\/\s*/) || [];
+  const initialTop = initialParts.length > 1 ? initialParts[0] : Object.keys(catalog).find(k => catalog[k].includes(initialParts[0]));
+  const [top, setTop] = useState(initialTop || Object.keys(catalog)[0]);
+  const [sub, setSub] = useState(initialParts.at(-1) || catalog[initialTop || Object.keys(catalog)[0]][0]);
+  const [images, setImages] = useState(initial?.imageUrls?.length ? initial.imageUrls : initial?.imageUrl ? [initial.imageUrl] : []);
+  const [aiOn, setAiOn] = useState(true), [analyzing, setAnalyzing] = useState(false);
+  const [suggestion, setSuggestion] = useState(null), [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false);
+  const [shipping, setShipping] = useState(initial?.shipping ?? false);
+  const [direct, setDirect] = useState(initial?.directTrade ?? true);
+  const [included, setIncluded] = useState(initial?.shippingIncluded ?? true);
+  const [fees, setFees] = useState(Object.fromEntries(Object.keys(emptyFees).map(k => [k, initial?.[k] ?? ""])));
+  const [drawer, setDrawer] = useState(false), [draftFees, setDraftFees] = useState(emptyFees), [feeError, setFeeError] = useState("");
+  const [condition, setCondition] = useState(initial?.conditionText || "사용감 적음");
+  const request = useRef(0), manual = useRef(0), form = useRef(null);
+  useEffect(() => { let active = true; api("/market-codes").then(c => { if (active && c && !Array.isArray(c) && Object.keys(c).length && Object.values(c).every(v => Array.isArray(v) && v.length)) setCatalog(c); }).catch(() => {}); return () => { active = false; request.current++; }; }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    const handleKey = e => { if (e.key === "Escape") setDrawer(false); };
+    document.addEventListener("keydown", handleKey);
+    const before = document.activeElement;
+    const dialog = document.getElementById("shipping-drawer");
+    dialog?.querySelector("button")?.focus();
+    const trap = e => {
+      if (e.key !== "Tab") return;
+      const nodes = [...dialog.querySelectorAll('button, input')].filter(n => !n.disabled);
+      const first = nodes[0], last = nodes.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    dialog?.addEventListener("keydown", trap);
+    return () => { document.removeEventListener("keydown", handleKey); dialog?.removeEventListener("keydown", trap); before?.focus(); };
+  }, [drawer]);
+  const analyze = async url => {
+    if (!url) return;
+    const id = ++request.current, edit = manual.current;
+    setAnalyzing(true); setSuggestion(null);
+    try {
+      const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url } });
+      if (id !== request.current) return;
+      setSuggestion(d);
+      if (d.available && edit === manual.current && catalog[d.category]?.includes(d.subcategory)) { setTop(d.category); setSub(d.subcategory); }
+    } catch (e) { if (id === request.current) setSuggestion({ available: false, message: e.message }); }
+    finally { if (id === request.current) setAnalyzing(false); }
+  };
+  const photoChanged = (index, url) => {
+    request.current++; setAnalyzing(false); setSuggestion(null);
+    const next = [...images]; if (url) next[index] = url; else next.splice(index, 1);
+    setImages(next);
+    if (url && aiOn) void analyze(url);
+  };
+  const selectCategory = (a, b) => { manual.current++; setTop(a); setSub(b); };
+  const save = async e => {
+    e.preventDefault(); setMsg("");
+    if (!shipping && !direct) { setMsg("택배 또는 직거래를 선택해주세요."); return; }
+    if (shipping && !included && !Object.values(fees).some(v => v !== "")) { setMsg("배송비 입력에서 가능한 배송 방법의 금액을 입력해주세요."); return; }
+    setBusy(true);
+    try {
+      const b = Object.fromEntries(new FormData(form.current));
+      const body = { ...b, price: Number(b.price), category: `${top} / ${sub}`, conditionText: condition,
+        imageUrl: images[0] || "", imageUrls: images, shipping, directTrade: direct, shippingIncluded: shipping && included,
+        ...Object.fromEntries(Object.entries(fees).map(([k, v]) => [k, shipping && !included && v !== "" ? Number(v) : null])),
+        meetingPlace: direct ? b.meetingPlace : null };
+      done(await api(initial ? "/products/" + initial.id : "/products", { method: initial ? "PUT" : "POST", body }));
+    } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  };
+  return <>
+    <div className="section-title"><h2>{initial ? "상품 수정" : "상품 등록"}</h2></div>
+    <form ref={form} className="panel market-editor" onSubmit={save}>
+      <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리를 자동 입력해요. 결과는 직접 수정할 수 있어요.</p></div>
+        <label className="ai-toggle">AI {aiOn ? "켜짐" : "꺼짐"}<input type="checkbox" role="switch" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
+      </div>
+      <div className="market-form-row"><b>상품 이미지</b><div><div className="market-photo-list">
+        {images.map((url, i) => <div key={`${i}-${url}`}><Photo value={url} onChange={v => photoChanged(i, v)} onBusyChange={setUploading} disabled={uploading || busy}/>{i === 0 && <small>대표 사진</small>}</div>)}
+        {images.length < 5 && <Photo value="" onChange={v => photoChanged(images.length, v)} onBusyChange={setUploading} disabled={uploading || busy}/>}
+      </div><small>최대 5장 · JPG/PNG · 장당 5MB</small>
+      {aiOn && images.length > 0 && <button type="button" className="text-button" disabled={analyzing || uploading} onClick={() => analyze(images[0])}>{analyzing ? "AI가 사진을 분석하고 있어요…" : "AI 카테고리 다시 분석"}</button>}
+      {suggestion && <div className="ai-suggestion" role="status">{suggestion.available ? <><b>AI 추천 카테고리</b><div className="button-row">{[{category: suggestion.category, subcategory: suggestion.subcategory}, ...(suggestion.categoryAlternatives || [])].filter(x => catalog[x.category]?.includes(x.subcategory)).map(x => <button type="button" key={`${x.category}/${x.subcategory}`} className={top === x.category && sub === x.subcategory ? "selected" : "outline"} onClick={() => selectCategory(x.category, x.subcategory)}>{top === x.category && sub === x.subcategory && <Check size={14}/>} {x.category} &gt; {x.subcategory}</button>)}</div><small>사진의 배경이나 여러 물건 때문에 잘못 인식할 수 있어요. 확인 후 수정해주세요.</small></> : suggestion.message}</div>}
+      </div></div>
+      <label className="market-form-row"><b>상품명 *</b><input name="title" defaultValue={initial?.title} required maxLength={100} placeholder="상품명을 입력해주세요"/></label>
+      <div className="market-form-row"><b>카테고리 *</b><div className="market-category-picker"><div>{Object.keys(catalog).map(k => <button type="button" key={k} className={top === k ? "selected" : ""} onClick={() => selectCategory(k, catalog[k][0])}>{k}<span>›</span></button>)}</div><div>{(catalog[top] || []).map(c => <button type="button" key={c} className={sub === c ? "selected" : ""} onClick={() => selectCategory(top, c)}>{c}{sub === c && <Check size={16}/>}</button>)}</div></div></div>
+      <label className="market-form-row"><b>가격 (원) *</b><input name="price" type="number" min={0} max={100000000} defaultValue={initial?.price} required placeholder="0"/></label>
+      <div className="market-form-row"><b>상품 상태</b><div className="button-row">{[...new Set(["새 상품", "사용감 적음", "사용감 있음", condition])].map(c => <button type="button" key={c} className={condition === c ? "selected" : "outline"} onClick={() => setCondition(c)}>{condition === c && <Check size={16}/>} {c}</button>)}</div></div>
+      <label className="market-form-row"><b>사이즈</b><input name="sizeText" defaultValue={initial?.sizeText} maxLength={50} placeholder="예: 250mm, M (선택)"/></label>
+      <label className="market-form-row"><b>상품 설명 *</b><textarea name="description" defaultValue={initial?.description} required rows={5} maxLength={3000} placeholder="상품 상태, 사용 기간, 구성품 등을 자세히 적어주세요."/></label>
+      <div className="market-form-row"><b>거래 방법 *</b><div><div className="button-row"><label className="inline-check"><input type="checkbox" checked={shipping} onChange={e => setShipping(e.target.checked)}/> 택배</label><label className="inline-check"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)}/> 직거래</label></div>
+        {shipping && <div className="shipping-settings"><b>배송비 설정</b><p>상품에 표시할 배송비 정보를 설정해주세요.</p><label className="inline-check"><input type="radio" name="deliveryMode" checked={included} onChange={() => setIncluded(true)}/> 배송비 포함 · 무료배송</label><label className="inline-check"><input type="radio" name="deliveryMode" checked={!included} onChange={() => setIncluded(false)}/> 배송비 별도</label>{!included && <><button type="button" className="outline" onClick={() => { setDraftFees({...fees}); setFeeError(""); setDrawer(true); }}>배송비 입력</button><p>{Object.entries(fees).filter(([,v]) => v !== "").map(([k,v]) => `${feeLabels[k]} ${Number(v).toLocaleString()}원`).join(" · ") || "가능한 배송 방법의 금액을 입력해주세요."}</p></>}</div>}
+        {direct && <label className="field"><span>직거래 장소 *</span><input name="meetingPlace" required maxLength={100} defaultValue={initial?.meetingPlace} placeholder="예: 연성대학교 정문"/></label>}
+      </div></div>
+      {msg && <p className="status-banner" role="alert">{msg}</p>}
+      <div className="form-actions"><button type="button" onClick={cancel}>취소</button><button className="primary" disabled={busy || uploading || analyzing}>{busy ? "저장 중…" : initial ? "수정 저장" : "상품 등록"}</button></div>
+    </form>
+    {drawer && <div className="shipping-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setDrawer(false); }}><section id="shipping-drawer" className="shipping-drawer" role="dialog" aria-modal="true" aria-labelledby="shipping-title"><header><h2 id="shipping-title">배송비 입력</h2><button type="button" aria-label="배송비 창 닫기" onClick={() => setDrawer(false)}><X/></button></header><p>가능한 배송 방법만 입력해주세요.</p><div className="shipping-drawer-fields"><h3>일반택배</h3><p>택배사나 편의점에서 접수해 문 앞까지 배송해요.</p><label className="field"><span>일반택배 배송비 (원)</span><input autoFocus type="number" min={0} max={1000000} step={1} value={draftFees.shippingFee} onChange={e => setDraftFees({...draftFees, shippingFee: e.target.value})} placeholder="배송비 입력"/></label><h3>편의점 택배</h3><p>편의점에서 보내고 지정한 편의점에서 찾아가요.</p>{["cuShippingFee", "gsShippingFee"].map(k => <label className="field" key={k}><span>{feeLabels[k]} (원)</span><input type="number" min={0} max={1000000} step={1} value={draftFees[k]} onChange={e => setDraftFees({...draftFees, [k]: e.target.value})} placeholder="배송비 입력"/></label>)}</div>{feeError && <p role="alert" className="status-banner">{feeError}</p>}<small>배송비는 무게와 규격에 따라 달라질 수 있어요.</small><footer><button type="button" className="outline" onClick={() => setDrawer(false)}>취소</button><button type="button" className="primary" onClick={() => { if (!Object.values(draftFees).some(v => v !== "") || Object.values(draftFees).some(v => v !== "" && (!Number.isInteger(Number(v)) || Number(v) < 0 || Number(v) > 1000000))) { setFeeError("가능한 배송 방법의 금액을 0~1,000,000원의 정수로 입력해주세요."); return; } setFees({...draftFees}); setDrawer(false); }}>적용하기</button></footer></section></div>}
+  </>;
+}
