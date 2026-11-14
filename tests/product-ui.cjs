@@ -9,7 +9,7 @@ let resolveAI,aiCalls=0,saved;
 w.fetch=async(url,opts={})=>{
  if(url==='/api/market-codes')return {ok:true,status:200,json:async()=>catalog};
  if(url==='/api/csrf')return {ok:true,status:200,json:async()=>({headerName:'X-CSRF-TOKEN',token:'test'})};
- if(url==='/api/ai/classify-product'){aiCalls++;return new Promise(resolve=>{resolveAI=()=>resolve({ok:true,status:200,json:async()=>({available:true,category:'디지털·가전',subcategory:'이어폰',categoryAlternatives:[{category:'도서·문구',subcategory:'필통'}]})});});}
+ if(url==='/api/ai/classify-product'){aiCalls++;return new Promise(resolve=>{resolveAI=()=>resolve({ok:true,status:200,json:async()=>({available:true,category:'디지털·가전',subcategory:'이어폰',color:'보라색',categoryAlternatives:[{category:'도서·문구',subcategory:'필통'}]})});});}
  if(url.startsWith('/api/products')){saved=JSON.parse(opts.body);return {ok:true,status:200,json:async()=>({id:1,...saved})};}
  throw Error('Unexpected request '+url);
 };
@@ -29,20 +29,25 @@ function input(selector,value){const el=w.document.querySelector(selector);ok(el
  ok(button('노트북').classList.contains('selected'),'manual category retained during inference');
  await click('AI 카테고리 다시 분석');resolveAI();await delay();
  ok(button('이어폰').classList.contains('selected'),'AI auto-selects product subcategory');
+ ok(w.document.querySelector('[name=title]').value==='보라색 이어폰','AI fills a title from color/category');
+ ok(w.document.querySelectorAll('.market-title-suggestions button').length===2,'two grounded title suggestions');
+ await click('이어폰 판매');ok(w.document.querySelector('[name=title]').value==='이어폰 판매','suggestion fills title');
  const toggle=w.document.querySelector('[role=switch]');toggle.click();await delay();const calls=aiCalls;
  await click('사진 추가 테스트');ok(aiCalls===calls,'AI off suppresses classification');
  const ship=[...w.document.querySelectorAll('label')].find(x=>x.textContent.trim()==='택배').querySelector('input');ship.click();await delay();
  const direct=[...w.document.querySelectorAll('label')].find(x=>x.textContent.trim()==='직거래').querySelector('input');direct.click();await delay();
- [...w.document.querySelectorAll('label')].find(x=>x.textContent.trim()==='배송비 별도').querySelector('input').click();await delay();
+ w.document.querySelectorAll('.shipping-choice input')[1].click();await delay();
  await click('배송비 입력');ok(w.document.querySelector('[role=dialog]'),'shipping drawer opens');
  input('#shipping-drawer input','3500');await click('취소');
  await click('배송비 입력');ok(w.document.querySelector('#shipping-drawer input').value==='','cancel discards fee draft');
  input('#shipping-drawer input','3500');await click('적용하기');ok(!w.document.querySelector('[role=dialog]'),'apply closes drawer');
  ok(w.document.body.textContent.includes('일반택배 3,500원'),'applied fee summary');
  input('[name=title]','이어폰 테스트');input('[name=price]','65000');
+ ok(w.document.querySelector('[name=price]').value==='65,000','price shows comma separators');
  const desc=w.document.querySelector('[name=description]');desc.value='검증 상품';
  w.document.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await delay();
  ok(saved.category==='디지털·가전 / 이어폰','canonical product category submitted');
+ ok(saved.price===65000,'price is submitted as a plain number');
  ok(saved.shipping&& !saved.directTrade && saved.shippingFee===3500,'shipping-only payload');
  ok(saved.imageUrls.length===2,'multiple product photos submitted');
  ok(w.completed?.id===1,'save completion');ok(!errors.length,'no render errors');
