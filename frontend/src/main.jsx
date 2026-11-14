@@ -762,7 +762,7 @@ function Auth({ signup, go, onLogin }) {
   const canSendVerification = Boolean(config.emailEnabled && config.emailVerificationRequired);
   const sendSignupCode = async () => {
     const address = signupEmail.trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       setErrors((current) => ({ ...current, email: "올바른 이메일 주소를 입력해주세요." }));
       return;
     }
