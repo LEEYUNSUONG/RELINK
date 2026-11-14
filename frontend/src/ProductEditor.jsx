@@ -5,6 +5,20 @@ import { Sparkles, X, Check } from "lucide-react";
 const emptyFees = { shippingFee: "", cuShippingFee: "", gsShippingFee: "" };
 const feeLabels = { shippingFee: "일반택배", cuShippingFee: "CU 반값택배", gsShippingFee: "GS 반값택배" };
 
+// Only suggest names grounded in the classification's category/color labels.
+function suggestedTitles(result) {
+  if (!result?.available || typeof result.subcategory !== "string") return [];
+  const item = result.subcategory.trim();
+  if (!item || item === "기타" || item.startsWith("기타 ")) return [];
+  const color = typeof result.color === "string" ? result.color.trim() : "";
+  const hasColor = Boolean(color && !["기타", "미확인", "없음"].includes(color));
+  return [...new Set([hasColor ? `${color} ${item}` : item, `${item} 판매`])].slice(0, 2);
+}
+function formatWon(value) {
+  const digits = String(value ?? "").replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
+  return digits ? Number(digits.slice(0, 12)).toLocaleString("ko-KR") : "";
+}
+
 export default function ProductEditor({ initial, cancel, done, Photo, fallbackCategories }) {
   const [catalog, setCatalog] = useState(fallbackCategories);
   const initialParts = initial?.category?.split(/\s*\/\s*/) || [];
@@ -21,6 +35,10 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const [fees, setFees] = useState(Object.fromEntries(Object.keys(emptyFees).map(k => [k, initial?.[k] ?? ""])));
   const [drawer, setDrawer] = useState(false), [draftFees, setDraftFees] = useState(emptyFees), [feeError, setFeeError] = useState("");
   const [condition, setCondition] = useState(initial?.conditionText || "사용감 적음");
+  const [title, setTitle] = useState(initial?.title || "");
+  const [price, setPrice] = useState(formatWon(initial?.price));
+  const titleManuallyEdited = useRef(Boolean(initial?.title));
+  const autoTitle = useRef("");
   const request = useRef(0), manual = useRef(0), form = useRef(null);
   useEffect(() => { let active = true; api("/market-codes").then(c => { if (active && c && !Array.isArray(c) && Object.keys(c).length && Object.values(c).every(v => Array.isArray(v) && v.length)) setCatalog(c); }).catch(() => {}); return () => { active = false; request.current++; }; }, []);
   useEffect(() => {
@@ -48,7 +66,14 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url } });
       if (id !== request.current) return;
       setSuggestion(d);
-      if (d.available && edit === manual.current && catalog[d.category]?.includes(d.subcategory)) { setTop(d.category); setSub(d.subcategory); }
+      if (d.available && edit === manual.current) {
+        if (catalog[d.category]?.includes(d.subcategory)) { setTop(d.category); setSub(d.subcategory); }
+        const titles = suggestedTitles(d);
+        if (!titleManuallyEdited.current && titles.length) {
+          setTitle(previous => !previous || previous === autoTitle.current ? titles[0] : previous);
+          autoTitle.current = titles[0];
+        }
+      }
     } catch (e) { if (id === request.current) setSuggestion({ available: false, message: e.message }); }
     finally { if (id === request.current) setAnalyzing(false); }
   };
@@ -56,17 +81,23 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     request.current++; setAnalyzing(false); setSuggestion(null);
     const next = [...images]; if (url) next[index] = url; else next.splice(index, 1);
     setImages(next);
-    if (url && aiOn) void analyze(url);
+    if (!url && index === 0 && !titleManuallyEdited.current && autoTitle.current) {
+      setTitle("");
+      autoTitle.current = "";
+    }
+    if (aiOn && (url || (index === 0 && next[0]))) void analyze(url || next[0]);
   };
   const selectCategory = (a, b) => { manual.current++; setTop(a); setSub(b); };
   const save = async e => {
     e.preventDefault(); setMsg("");
     if (!shipping && !direct) { setMsg("택배 또는 직거래를 선택해주세요."); return; }
     if (shipping && !included && !Object.values(fees).some(v => v !== "")) { setMsg("배송비 입력에서 가능한 배송 방법의 금액을 입력해주세요."); return; }
+    const numericPrice = Number(price.replaceAll(",", ""));
+    if (price === "" || !Number.isSafeInteger(numericPrice) || numericPrice < 0 || numericPrice > 100000000) { setMsg("가격은 0~100,000,000원 사이의 금액으로 입력해주세요."); return; }
     setBusy(true);
     try {
       const b = Object.fromEntries(new FormData(form.current));
-      const body = { ...b, price: Number(b.price), category: `${top} / ${sub}`, conditionText: condition,
+      const body = { ...b, price: numericPrice, category: `${top} / ${sub}`, conditionText: condition,
         imageUrl: images[0] || "", imageUrls: images, shipping, directTrade: direct, shippingIncluded: shipping && included,
         ...Object.fromEntries(Object.entries(fees).map(([k, v]) => [k, shipping && !included && v !== "" ? Number(v) : null])),
         meetingPlace: direct ? b.meetingPlace : null };
@@ -76,19 +107,25 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   return <>
     <div className="section-title"><h2>{initial ? "상품 수정" : "상품 등록"}</h2></div>
     <form ref={form} className="panel market-editor" onSubmit={save}>
-      <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리를 자동 입력해요. 결과는 직접 수정할 수 있어요.</p></div>
-        <label className="ai-toggle">AI {aiOn ? "켜짐" : "꺼짐"}<input type="checkbox" role="switch" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
+      <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리와 색상을 확인하고 제목 초안을 추천해요. 결과는 직접 수정할 수 있어요.</p></div>
+        <label className="ai-toggle"><span>AI {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
       </div>
       <div className="market-form-row"><b>상품 이미지</b><div><div className="market-photo-list">
-        {images.map((url, i) => <div key={`${i}-${url}`}><Photo value={url} onChange={v => photoChanged(i, v)} onBusyChange={setUploading} disabled={uploading || busy}/>{i === 0 && <small>대표 사진</small>}</div>)}
+        {images.map((url, i) => <div key={`${i}-${url}`}><Photo value={url} onChange={v => photoChanged(i, v)} onBusyChange={setUploading} disabled={uploading || busy} deleteMode="corner"/>{i === 0 && <small>대표 사진</small>}</div>)}
         {images.length < 5 && <Photo value="" onChange={v => photoChanged(images.length, v)} onBusyChange={setUploading} disabled={uploading || busy}/>}
       </div><small>최대 5장 · JPG/PNG · 장당 5MB</small>
       {aiOn && images.length > 0 && <button type="button" className="text-button" disabled={analyzing || uploading} onClick={() => analyze(images[0])}>{analyzing ? "AI가 사진을 분석하고 있어요…" : "AI 카테고리 다시 분석"}</button>}
       {suggestion && <div className="ai-suggestion" role="status">{suggestion.available ? <><b>AI 추천 카테고리</b><div className="button-row">{[{category: suggestion.category, subcategory: suggestion.subcategory}, ...(suggestion.categoryAlternatives || [])].filter(x => catalog[x.category]?.includes(x.subcategory)).map(x => <button type="button" key={`${x.category}/${x.subcategory}`} className={top === x.category && sub === x.subcategory ? "selected" : "outline"} onClick={() => selectCategory(x.category, x.subcategory)}>{top === x.category && sub === x.subcategory && <Check size={14}/>} {x.category} &gt; {x.subcategory}</button>)}</div><small>사진의 배경이나 여러 물건 때문에 잘못 인식할 수 있어요. 확인 후 수정해주세요.</small></> : suggestion.message}</div>}
       </div></div>
-      <label className="market-form-row"><b>상품명 *</b><input name="title" defaultValue={initial?.title} required maxLength={100} placeholder="상품명을 입력해주세요"/></label>
+      <div className="market-form-row"><b>상품명 *</b><div>
+        <input name="title" aria-label="상품명" value={title} onChange={e => { titleManuallyEdited.current = true; setTitle(e.target.value); }} required maxLength={100} placeholder="상품명을 입력해주세요"/>
+        {aiOn && suggestion?.available && suggestedTitles(suggestion).length > 0 && <div className="market-title-suggestions">
+          <span>추천 제목 <small>사진 분석 결과를 바탕으로 만든 초안입니다.</small></span>
+          <div>{suggestedTitles(suggestion).map(candidate => <button key={candidate} type="button" className={title === candidate ? "selected" : "outline"} onClick={() => { titleManuallyEdited.current = true; setTitle(candidate); }}>{candidate}</button>)}</div>
+        </div>}
+      </div></div>
       <div className="market-form-row"><b>카테고리 *</b><div className="market-category-picker"><div>{Object.keys(catalog).map(k => <button type="button" key={k} className={top === k ? "selected" : ""} onClick={() => selectCategory(k, catalog[k][0])}>{k}<span>›</span></button>)}</div><div>{(catalog[top] || []).map(c => <button type="button" key={c} className={sub === c ? "selected" : ""} onClick={() => selectCategory(top, c)}>{c}{sub === c && <Check size={16}/>}</button>)}</div></div></div>
-      <label className="market-form-row"><b>가격 (원) *</b><input name="price" type="number" min={0} max={100000000} defaultValue={initial?.price} required placeholder="0"/></label>
+      <div className="market-form-row"><b>가격 (원) *</b><input name="price" aria-label="가격 (원)" type="text" inputMode="numeric" pattern="[0-9,]*" autoComplete="off" maxLength={15} value={price} onChange={e => setPrice(formatWon(e.target.value))} required placeholder="0"/></div>
       <div className="market-form-row"><b>상품 상태</b><div className="button-row">{[...new Set(["새 상품", "사용감 적음", "사용감 있음", condition])].map(c => <button type="button" key={c} className={condition === c ? "selected" : "outline"} onClick={() => setCondition(c)}>{condition === c && <Check size={16}/>} {c}</button>)}</div></div>
       <label className="market-form-row"><b>사이즈</b><input name="sizeText" defaultValue={initial?.sizeText} maxLength={50} placeholder="예: 250mm, M (선택)"/></label>
       <label className="market-form-row"><b>상품 설명 *</b><textarea name="description" defaultValue={initial?.description} required rows={5} maxLength={3000} placeholder="상품 상태, 사용 기간, 구성품 등을 자세히 적어주세요."/></label>

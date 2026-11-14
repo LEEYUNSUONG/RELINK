@@ -110,46 +110,55 @@ function Title({ children, description, actions }) {
     </div>
   );
 }
-export function Photo({ value, onChange, onBusyChange, disabled = false }) {
+export function Photo({ value, onChange, onBusyChange, disabled = false, deleteMode = "below" }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const picker = (
+    <div className="upload-box compact">
+      {value ? (
+        <img src={value} alt="등록 사진" />
+      ) : (
+        <>
+          <ImagePlus />
+          <span>사진 추가 · JPG / PNG, 최대 5MB</span>
+        </>
+      )}
+      <input
+        type="file"
+        accept="image/png,image/jpeg"
+        disabled={busy || disabled}
+        aria-label="사진 추가"
+        onChange={async (e) => {
+          if (!e.target.files[0]) return;
+          setBusy(true);
+          onBusyChange?.(true);
+          setError("");
+          try {
+            const b = new FormData();
+            b.append("file", e.target.files[0]);
+            onChange((await api("/uploads", { method: "POST", body: b })).url);
+          } catch (e) {
+            setError(e.message);
+          } finally {
+            e.target.value = "";
+            setBusy(false);
+            onBusyChange?.(false);
+          }
+        }}
+      />
+    </div>
+  );
   return (
     <>
-      <div className="upload-box compact">
-        {value ? (
-          <img src={value} alt="등록 사진" />
-        ) : (
-          <>
-            <ImagePlus />
-            <span>사진 추가 · JPG / PNG, 최대 5MB</span>
-          </>
-        )}
-        <input
-          type="file"
-          accept="image/png,image/jpeg"
-          disabled={busy || disabled}
-          aria-label="사진 추가"
-          onChange={async (e) => {
-            if (!e.target.files[0]) return;
-            setBusy(true);
-            onBusyChange?.(true);
-            setError("");
-            try {
-              const b = new FormData();
-              b.append("file", e.target.files[0]);
-              onChange(
-                (await api("/uploads", { method: "POST", body: b })).url,
-              );
-            } catch (e) {
-              setError(e.message);
-            } finally {
-              setBusy(false);
-              onBusyChange?.(false);
-            }
-          }}
-        />
-      </div>
-      {value && (
+      {value && deleteMode === "corner" ? (
+        <div className="photo-corner-wrap">
+          {picker}
+          <button className="photo-remove-corner" type="button" aria-label="사진 삭제" title="사진 삭제" disabled={busy || disabled} onClick={() => onChange("")}>
+            <X size={15} />
+          </button>
+        </div>
+      ) : picker}
+      {value && deleteMode !== "corner" && (
         <button type="button" disabled={busy || disabled} onClick={() => onChange("")}>
           사진 삭제
         </button>
