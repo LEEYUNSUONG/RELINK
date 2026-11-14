@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Team; import org.springframework.data.jpa.repository.JpaRepository; public interface TeamRepository extends JpaRepository<Team,Long>{ java.util.List<Team> findAllByOrderByIdDesc();}

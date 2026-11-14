@@ -1,0 +1,3 @@
+package com.campus.link.entity;
+import jakarta.persistence.*; import lombok.*; import java.time.*;
+@Entity @Table(name="users") @Data @NoArgsConstructor public class User { @Id @GeneratedValue(strategy=GenerationType.IDENTITY) @Column(name="id") Long id; @Column(unique=true,nullable=false) String username; @Column(nullable=false) @com.fasterxml.jackson.annotation.JsonIgnore String password; String name; @Column(unique=true) String email; String university; String department; @Column(length=500) String interests; boolean emailVerified=false; boolean notifyChat=true; boolean notifyMatch=true; boolean notifyActivity=true; String profileImage; String role="USER"; String status="ACTIVE"; LocalDateTime withdrawnAt; }

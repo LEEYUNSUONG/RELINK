@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Favorite; import org.springframework.data.jpa.repository.JpaRepository; public interface FavoriteRepository extends JpaRepository<Favorite,Long>{ java.util.List<Favorite> findByUserId(Long userId); void deleteByUserIdAndProductId(Long userId,Long productId);}

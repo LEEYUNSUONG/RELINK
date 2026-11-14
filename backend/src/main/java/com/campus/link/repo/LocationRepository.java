@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Location; import org.springframework.data.jpa.repository.JpaRepository; public interface LocationRepository extends JpaRepository<Location,Long>{ java.util.List<Location> findByDepthOrderBySortOrderAscIdAsc(int depth); }

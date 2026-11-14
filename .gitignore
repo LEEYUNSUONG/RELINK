@@ -1,0 +1,12 @@
+node_modules/
+target/
+data/
+uploads/
+__pycache__/
+.env
+*.log
+.venv/
+ai/.venv/
+.local/
+frontend/dist/
+release/*.jar

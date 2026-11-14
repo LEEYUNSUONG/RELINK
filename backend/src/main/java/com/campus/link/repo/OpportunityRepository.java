@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Opportunity; import org.springframework.data.jpa.repository.JpaRepository; public interface OpportunityRepository extends JpaRepository<Opportunity,Long>{ java.util.List<Opportunity> findAllByOrderByDeadlineAsc();}

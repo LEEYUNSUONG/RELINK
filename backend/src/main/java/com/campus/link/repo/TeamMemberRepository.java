@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.TeamMember; import org.springframework.data.jpa.repository.JpaRepository; public interface TeamMemberRepository extends JpaRepository<TeamMember,Long>{ java.util.List<TeamMember> findByTeamId(Long teamId);}

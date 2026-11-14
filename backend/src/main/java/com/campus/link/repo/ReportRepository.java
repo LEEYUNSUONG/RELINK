@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.Report; import org.springframework.data.jpa.repository.JpaRepository; public interface ReportRepository extends JpaRepository<Report,Long>{ java.util.List<Report> findAllByOrderByCreatedAtDesc();}

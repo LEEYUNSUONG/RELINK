@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.SupportArticle; import org.springframework.data.jpa.repository.JpaRepository; public interface SupportArticleRepository extends JpaRepository<SupportArticle,Long>{}

@@ -1,0 +1,1 @@
+package com.campus.link.repo; import com.campus.link.entity.EmailChallenge; import org.springframework.data.jpa.repository.JpaRepository; public interface EmailChallengeRepository extends JpaRepository<EmailChallenge,Long>{}
