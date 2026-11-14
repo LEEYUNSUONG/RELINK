@@ -302,13 +302,6 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
                   </div>
                 )}
                 {photos.length > 1 && <div className="market-thumbnails">{photos.map((url, i) => <button key={url} type="button" aria-label={`상품 사진 ${i + 1}`} aria-pressed={photoIndex === i} className={photoIndex === i ? "selected" : ""} onClick={() => setPhotoIndex(i)}><img src={url} alt={`${p.title} ${i + 1}`}/></button>)}</div>}
-              </div>
-              <div>
-                <span className="badge">{p.category}</span>
-                <h1>{p.title}</h1>
-                <h2>{p.price.toLocaleString()}원</h2>
-                <p>상품 상태 · {p.conditionText || "미입력"}</p>
-                {p.sizeText && <p>사이즈 · {p.sizeText}</p>}
                 <section className="market-seller-card" aria-label="판매자 프로필">
                   <div className="market-seller-avatar">
                     {detail.data.sellerImage
@@ -320,6 +313,13 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
                     <small>판매자 프로필 · 거래 후기 {detail.data.reviews?.length || 0}개</small>
                   </div>
                 </section>
+              </div>
+              <div>
+                <span className="badge">{p.category}</span>
+                <h1>{p.title}</h1>
+                <h2>{p.price.toLocaleString()}원</h2>
+                <p>상품 상태 · {p.conditionText || "미입력"}</p>
+                {p.sizeText && <p>사이즈 · {p.sizeText}</p>}
                 <h3>상품 설명</h3><p className="description">{p.description}</p>
                 <div className="product-trade-info"><b>거래 방법</b>
                   {p.shipping && <div><strong>택배</strong>{p.shippingIncluded ? <span>배송비 포함 · 무료배송</span> : <div>{[["일반택배", p.shippingFee], ["CU 반값택배", p.cuShippingFee], ["GS 반값택배", p.gsShippingFee]].filter(([,fee]) => fee != null).map(([name,fee]) => <p key={name}>{name} · 배송비 {fee.toLocaleString()}원</p>)}</div>}</div>}
