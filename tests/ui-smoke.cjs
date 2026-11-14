@@ -23,7 +23,7 @@ function has(text){ok(w.document.body.textContent.includes(text),'render '+text)
 (async()=>{
  for(let n=0;n<30&&!w.document.body.textContent.includes('연성대학교');n++)await delay();has('연성대학교');
  await click('중고거래');has('중고 노트북');
- w.document.querySelector('.product-click').click();await delay();has('배송비 3,500원');has('250mm');has('판매자 프로필');ok(w.document.querySelector('.market-seller-avatar img')?.getAttribute('src')==='/api/uploads/avatar.jpg','seller profile image rendered');
+ w.document.querySelector('.product-click').click();await delay();has('배송비 3,500원');has('250mm');has('판매자 프로필');ok(w.document.querySelector('.market-seller-avatar img')?.getAttribute('src')==='/api/uploads/avatar.jpg','seller profile image rendered');ok(w.document.querySelectorAll('.market-seller-card').length===1 && !!w.document.querySelector('.detail-image > .market-seller-card'),'seller profile appears exactly once under left product image');
  ok(w.document.querySelectorAll('.market-thumbnails button').length===2,'product photo thumbnails');await click('상품 사진 2');
  ok(w.document.querySelector('.detail-image > img').src.endsWith('photo-b.jpg'),'photo carousel selection');
  await click('중고거래 목록');product.shipping=false;product.directTrade=true;product.meetingPlace='연성대학교 정문';
