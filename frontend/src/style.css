@@ -1957,3 +1957,10 @@ button.product {
   .signup-email-row { flex-wrap: wrap; }
   .signup-email-row input { flex: 1 0 100%; }
 }
+
+/* Keep the public seller profile directly below the product gallery. */
+.detail-image > .market-seller-card {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 18px 0 0;
+}
