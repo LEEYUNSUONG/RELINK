@@ -92,10 +92,30 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       <div className="market-form-row"><b>상품 상태</b><div className="button-row">{[...new Set(["새 상품", "사용감 적음", "사용감 있음", condition])].map(c => <button type="button" key={c} className={condition === c ? "selected" : "outline"} onClick={() => setCondition(c)}>{condition === c && <Check size={16}/>} {c}</button>)}</div></div>
       <label className="market-form-row"><b>사이즈</b><input name="sizeText" defaultValue={initial?.sizeText} maxLength={50} placeholder="예: 250mm, M (선택)"/></label>
       <label className="market-form-row"><b>상품 설명 *</b><textarea name="description" defaultValue={initial?.description} required rows={5} maxLength={3000} placeholder="상품 상태, 사용 기간, 구성품 등을 자세히 적어주세요."/></label>
-      <div className="market-form-row"><b>거래 방법 *</b><div><div className="button-row"><label className="inline-check"><input type="checkbox" checked={shipping} onChange={e => setShipping(e.target.checked)}/> 택배</label><label className="inline-check"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)}/> 직거래</label></div>
-        {shipping && <div className="shipping-settings"><b>배송비 설정</b><p>상품에 표시할 배송비 정보를 설정해주세요.</p><label className="inline-check"><input type="radio" name="deliveryMode" checked={included} onChange={() => setIncluded(true)}/> 배송비 포함 · 무료배송</label><label className="inline-check"><input type="radio" name="deliveryMode" checked={!included} onChange={() => setIncluded(false)}/> 배송비 별도</label>{!included && <><button type="button" className="outline" onClick={() => { setDraftFees({...fees}); setFeeError(""); setDrawer(true); }}>배송비 입력</button><p>{Object.entries(fees).filter(([,v]) => v !== "").map(([k,v]) => `${feeLabels[k]} ${Number(v).toLocaleString()}원`).join(" · ") || "가능한 배송 방법의 금액을 입력해주세요."}</p></>}</div>}
-        {direct && <label className="field"><span>직거래 장소 *</span><input name="meetingPlace" required maxLength={100} defaultValue={initial?.meetingPlace} placeholder="예: 연성대학교 정문"/></label>}
-      </div></div>
+      <div className="market-fulfillment">
+        <b>거래 방법 *</b>
+        <div className="market-delivery-methods">
+          <label className="inline-check"><input type="checkbox" checked={shipping} onChange={e => setShipping(e.target.checked)}/><span>택배</span></label>
+          <label className="inline-check"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)}/><span>직거래</span></label>
+        </div>
+        {shipping && <div className="shipping-settings">
+          <b>배송비 설정</b>
+          <p>상품에 표시할 배송비 정보를 설정해주세요.</p>
+          <label className="shipping-choice">
+            <input type="radio" name="deliveryMode" checked={included} onChange={() => setIncluded(true)}/>
+            <span><strong>배송비 포함</strong><small>상품에 무료배송으로 표시돼요.</small></span>
+          </label>
+          <label className="shipping-choice">
+            <input type="radio" name="deliveryMode" checked={!included} onChange={() => setIncluded(false)}/>
+            <span><strong>배송비 별도</strong><small>상품 가격과 별도로 배송비를 설정해요.</small></span>
+          </label>
+          {!included && <div className="shipping-fee-trigger">
+            <button type="button" className="outline" onClick={() => { setDraftFees({...fees}); setFeeError(""); setDrawer(true); }}>배송비 입력</button>
+            <p>{Object.entries(fees).filter(([,v]) => v !== "").map(([k,v]) => `${feeLabels[k]} ${Number(v).toLocaleString()}원`).join(" · ") || "배송비를 입력해주세요."}</p>
+          </div>}
+        </div>}
+        {direct && <label className="field market-meeting-place"><span>직거래 장소 *</span><input name="meetingPlace" required maxLength={100} defaultValue={initial?.meetingPlace} placeholder="예: 연성대학교 정문"/></label>}
+      </div>
       {msg && <p className="status-banner" role="alert">{msg}</p>}
       <div className="form-actions"><button type="button" onClick={cancel}>취소</button><button className="primary" disabled={busy || uploading || analyzing}>{busy ? "저장 중…" : initial ? "수정 저장" : "상품 등록"}</button></div>
     </form>
