@@ -1862,3 +1862,59 @@ button.product {
   .market-fulfillment .shipping-settings { padding: 18px; }
   .market-delivery-methods { gap: 18px; }
 }
+
+/* Market product form: compact AI toggle, thumbnail deletion, and title suggestions. */
+.market-editor .ai-toggle { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; font-weight: 600; font-size: 13px; cursor: pointer; }
+.market-editor .ai-toggle input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #b4c8bf;
+  border-radius: 999px;
+  background: #bfcfc6;
+  position: relative;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background .15s;
+}
+.market-editor .ai-toggle input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px #263c3740;
+  transition: transform .15s;
+}
+.market-editor .ai-toggle input[type="checkbox"]:checked { background: #27876b; border-color: #27876b; }
+.market-editor .ai-toggle input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.market-editor .ai-toggle input[type="checkbox"]:focus-visible { outline: 3px solid #9cdbc0; outline-offset: 2px; }
+.market-editor .photo-corner-wrap { position: relative; display: inline-block; }
+.market-editor .photo-remove-corner {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 5px #0002;
+  color: #253b49;
+}
+.market-editor .photo-remove-corner:hover { background: #f0f4f5; }
+.market-title-suggestions { margin-top: 10px; }
+.market-title-suggestions > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.market-title-suggestions small { margin-left: 6px; font-weight: 400; }
+.market-title-suggestions > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.market-title-suggestions button { background: white; border: 1px solid var(--line); padding: 7px 12px; font-size: 13px; }
+.market-title-suggestions button:hover { background: #edf8f0; }
