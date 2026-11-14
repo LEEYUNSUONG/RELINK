@@ -1918,3 +1918,42 @@ button.product {
 .market-title-suggestions > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .market-title-suggestions button { background: white; border: 1px solid var(--line); padding: 7px 12px; font-size: 13px; }
 .market-title-suggestions button:hover { background: #edf8f0; }
+
+/* Product seller profile: public display name and avatar, no private contact details. */
+.market-seller-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fbfa;
+  padding: 14px 16px;
+  margin: 17px 0 22px;
+}
+.market-seller-avatar {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e2f1e9;
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.market-seller-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.market-seller-details { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.market-seller-details strong { font-size: 15px; overflow-wrap: anywhere; }
+.market-seller-details small { font-size: 12px; color: var(--muted); }
+
+.signup-email-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 9px; }
+.signup-email-row { display: flex; gap: 8px; align-items: stretch; }
+.signup-email-row input { flex: 1 1 auto; min-width: 0; width: auto; }
+.signup-email-row button { flex: 0 0 auto; padding: 10px 12px; border: 1px solid var(--line); white-space: nowrap; font-size: 12px; }
+.signup-email-row button:disabled { cursor: not-allowed; }
+.signup-email-note { display: block; margin-top: 7px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.signup-email-success { display: block; margin-top: 7px; color: #18764f; font-size: 12px; }
+@media(max-width:440px) {
+  .signup-email-row { flex-wrap: wrap; }
+  .signup-email-row input { flex: 1 0 100%; }
+}

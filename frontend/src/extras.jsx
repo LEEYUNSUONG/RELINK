@@ -20,6 +20,7 @@ import {
   Trophy,
   Users,
   RefreshCw,
+  UserRound,
 } from "lucide-react";
 const categories = {
   "도서·문구": ["전공책", "일반도서", "수험서", "필기구", "필통"],
@@ -306,10 +307,19 @@ export function MarketFull({ items, user, refresh, login, chat, initialId }) {
                 <span className="badge">{p.category}</span>
                 <h1>{p.title}</h1>
                 <h2>{p.price.toLocaleString()}원</h2>
-                <p>
-                  {detail.data.sellerName} · 상태 {p.conditionText || "미입력"}
-                </p>
+                <p>상품 상태 · {p.conditionText || "미입력"}</p>
                 {p.sizeText && <p>사이즈 · {p.sizeText}</p>}
+                <section className="market-seller-card" aria-label="판매자 프로필">
+                  <div className="market-seller-avatar">
+                    {detail.data.sellerImage
+                      ? <img src={detail.data.sellerImage} alt="판매자 프로필 사진" />
+                      : <UserRound size={25} aria-hidden="true" />}
+                  </div>
+                  <div className="market-seller-details">
+                    <strong>{detail.data.sellerName || "판매자"}</strong>
+                    <small>판매자 프로필 · 거래 후기 {detail.data.reviews?.length || 0}개</small>
+                  </div>
+                </section>
                 <h3>상품 설명</h3><p className="description">{p.description}</p>
                 <div className="product-trade-info"><b>거래 방법</b>
                   {p.shipping && <div><strong>택배</strong>{p.shippingIncluded ? <span>배송비 포함 · 무료배송</span> : <div>{[["일반택배", p.shippingFee], ["CU 반값택배", p.cuShippingFee], ["GS 반값택배", p.gsShippingFee]].filter(([,fee]) => fee != null).map(([name,fee]) => <p key={name}>{name} · 배송비 {fee.toLocaleString()}원</p>)}</div>}</div>}

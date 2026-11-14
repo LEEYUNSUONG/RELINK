@@ -744,7 +744,7 @@ function Field({ label, error, children }) {
   );
 }
 function Auth({ signup, go, onLogin }) {
-  const [config, setConfig] = useState({ emailVerificationRequired: false });
+  const [config, setConfig] = useState({ emailVerificationRequired: false, emailEnabled: false });
   useEffect(() => {
     api("/public-config")
       .then(setConfig)
@@ -754,6 +754,37 @@ function Auth({ signup, go, onLogin }) {
   const [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [pending, setPending] = useState(false);
+  const [signupEmail, setSignupEmail] = useState("");
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailCodeSent, setEmailCodeSent] = useState(false);
+  const [emailCodeMessage, setEmailCodeMessage] = useState("");
+  const [emailCodeError, setEmailCodeError] = useState(false);
+  const canSendVerification = Boolean(config.emailEnabled && config.emailVerificationRequired);
+  const sendSignupCode = async () => {
+    const address = signupEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setErrors((current) => ({ ...current, email: "올바른 이메일 주소를 입력해주세요." }));
+      return;
+    }
+    setEmailSending(true);
+    setEmailCodeSent(false);
+    setEmailCodeMessage("");
+    setErrors((current) => ({ ...current, email: undefined }));
+    try {
+      const response = await api("/auth/email-code", {
+        method: "POST",
+        body: { email: address, purpose: "VERIFY" },
+      });
+      setEmailCodeSent(true);
+      setEmailCodeError(false);
+      setEmailCodeMessage(response.message || "인증번호를 발송했어요. 메일함을 확인해주세요.");
+    } catch (error) {
+      setEmailCodeError(true);
+      setEmailCodeMessage(error.message || "인증번호를 보내지 못했어요.");
+    } finally {
+      setEmailSending(false);
+    }
+  };
   const submit = async (e) => {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.currentTarget));
@@ -810,45 +841,38 @@ function Auth({ signup, go, onLogin }) {
                 placeholder="비밀번호를 한 번 더 입력해주세요"
               />
             </Field>
-            <Field label="이메일" error={errors.email}>
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="example@email.com"
-              />
-            </Field>
+            <div className="field">
+              <label htmlFor="signup-email" className="signup-email-label">이메일</label>
+              <div className="signup-email-row">
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="example@email.com"
+                  value={signupEmail}
+                  onChange={(e) => {
+                    setSignupEmail(e.target.value);
+                    setEmailCodeSent(false);
+                    setEmailCodeMessage("");
+                    setErrors((current) => ({ ...current, email: undefined, code: undefined }));
+                  }}
+                  required
+                />
+                <button type="button" className="outline" disabled={!canSendVerification || pending || emailSending} onClick={sendSignupCode}>
+                  {emailSending ? "발송 중…" : emailCodeSent ? "재발송" : "인증번호 발송"}
+                </button>
+              </div>
+              {errors.email && <small className="field-error" role="alert">{errors.email}</small>}
+              {!canSendVerification && <small className="signup-email-note">메일 인증은 서버의 SMTP 설정을 활성화한 뒤 사용할 수 있어요.</small>}
+              {emailCodeMessage && <small className={emailCodeError ? "field-error" : "signup-email-success"} role="status">{emailCodeMessage}</small>}
+            </div>
           </>
         )}
         {signup && config.emailVerificationRequired && (
-          <>
-            <button
-              type="button"
-              className="outline"
-              onClick={async (e) => {
-                const email = new FormData(e.currentTarget.closest("form")).get(
-                  "email",
-                );
-                try {
-                  setMessage(
-                    (
-                      await api("/auth/email-code", {
-                        method: "POST",
-                        body: { email, purpose: "VERIFY" },
-                      })
-                    ).message,
-                  );
-                } catch (e) {
-                  setMessage(e.message);
-                }
-              }}
-            >
-              인증번호 보내기
-            </button>
-            <Field label="이메일 인증번호" error={errors.code}>
-              <input name="code" inputMode="numeric" />
-            </Field>
-          </>
+          <Field label="이메일 인증번호" error={errors.code}>
+            <input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="이메일로 받은 6자리 번호" minLength={6} maxLength={6} required />
+          </Field>
         )}
         {message && (
           <p className="field-error" role="alert">

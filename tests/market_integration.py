@@ -30,7 +30,9 @@ catalog=requests.get(base+'/market-codes').json()
 ok('이어폰' in catalog['디지털·가전'],'public market catalog')
 b=dict(title='거래 방법 테스트',category='디지털·가전 / 이어폰',price=65000,conditionText='사용감 적음',description='검사 상품',imageUrls=photos,sizeText='250mm',shipping=True,directTrade=False,shippingIncluded=False,shippingFee=3500,cuShippingFee=1800,gsShippingFee=0)
 r=s.post(base+'/products',json=b);ok(r.status_code==200,r.text);p=r.json();pid=p['id']
-loaded=requests.get(base+f'/products/{pid}').json()['product']
+detail=requests.get(base+f'/products/{pid}').json()
+loaded=detail['product']
+ok('sellerName' in detail and 'sellerImage' in detail and detail['sellerImage']=='' and 'email' not in detail,'seller profile payload omits private email')
 ok(loaded['imageUrls']==photos and loaded['imageUrl']==photos[0],'photos persisted in order')
 ok(loaded['shippingFee']==3500 and loaded['cuShippingFee']==1800 and loaded['gsShippingFee']==0,'fees persisted including zero')
 ok(loaded['shipping'] and not loaded['directTrade'] and loaded['sizeText']=='250mm','shipping-only and size persisted')
