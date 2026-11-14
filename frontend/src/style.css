@@ -1809,3 +1809,56 @@ button.product {
   flex: 1 1 220px;
   min-width: 200px;
 }
+
+/* Market delivery: compact controls and aligned shipping choices. */
+.market-fulfillment {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin: 18px 0 26px;
+}
+.market-fulfillment > b { display: block; margin-bottom: 14px; }
+.market-delivery-methods { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; margin-bottom: 20px; }
+.market-fulfillment .inline-check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
+.market-editor .market-fulfillment input[type="checkbox"],
+.market-editor .market-fulfillment input[type="radio"] {
+  appearance: auto;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  flex: 0 0 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.market-fulfillment .shipping-settings {
+  background: #f7faf8;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px;
+  margin: 0 0 24px;
+}
+.market-fulfillment .shipping-settings > b { display: block; font-size: 14px; }
+.market-fulfillment .shipping-settings > p { margin: 4px 0 18px; font-size: 13px; }
+.market-fulfillment .shipping-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 13px 0;
+  cursor: pointer;
+}
+.market-fulfillment .shipping-choice > span { display: flex; flex-direction: column; gap: 3px; }
+.market-fulfillment .shipping-choice strong { font-size: 14px; font-weight: 600; }
+.market-fulfillment .shipping-choice small { color: var(--muted); font-size: 13px; }
+.market-fulfillment .shipping-fee-trigger { margin: 2px 0 0 33px; }
+.market-fulfillment .shipping-fee-trigger button { background: #fff; border: 1px solid var(--line); }
+.market-fulfillment .shipping-fee-trigger p { margin: 8px 0 0; font-size: 13px; }
+.market-fulfillment .market-meeting-place { margin: 0; }
+@media (max-width: 700px) {
+  .market-fulfillment .shipping-settings { padding: 18px; }
+  .market-delivery-methods { gap: 18px; }
+}
