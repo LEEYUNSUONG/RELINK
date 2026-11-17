@@ -48,10 +48,14 @@ with tempfile.TemporaryDirectory(prefix='relink-classify-') as td:
         assert s.post(BASE+'/api/ai/classify', json={'imageUrl':'../../secret'}).status_code == 400
         assert s.post(BASE+'/api/ai/classify', json={'imageUrl':'/api/uploads/00000000-0000-0000-0000-000000000000.jpg'}).status_code == 400
         market = s.get(BASE+'/api/market-codes').json()
+        # Detailed clothing options are the same in API and editor; old broad labels remain valid for edits.
+        assert {'후드티', '청바지', '티셔츠', '맨투맨', '슬랙스'}.issubset(set(market['의류·잡화']))
+        assert {'상의', '하의', '아우터'}.issubset(set(market['의류·잡화']))
         r = s.post(BASE+'/api/ai/classify-product', json={'imageUrl':url}, timeout=120)
         assert r.status_code == 200, r.text
         product = r.json()
         assert product['available'] and product['subcategory'] in market[product['category']]
+        assert product['category'] != '의류·잡화' or product['subcategory'] not in ('상의', '하의', '아우터')
         assert all(x['subcategory'] in market[x['category']] for x in product['categoryAlternatives'])
         print('PASS: real model classification, repeated cached labels, valid category/color codes, malformed/missing image rejected')
         print('PASS: real product classification and alternative categories match product catalog')
