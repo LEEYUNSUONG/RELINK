@@ -1434,33 +1434,40 @@ export function SettingsFull({ user, onUser, logout, inquiries }) {
               설정 저장
             </button>
           </section>
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit(
-                "/me/password",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-            }}
-          >
-            <h3>비밀번호 변경</h3>
-            <Field label="현재 비밀번호">
-              <input name="currentPassword" type="password" required />
-            </Field>
-            <Field label="새 비밀번호">
-              <input
-                name="password"
-                type="password"
-                placeholder="영문·숫자·@!# 사용, 7~13자"
-                required
-              />
-            </Field>
-            <Field label="새 비밀번호 재확인">
-              <input name="passwordConfirm" type="password" required />
-            </Field>
-            <button className="outline">비밀번호 변경</button>
-          </form>
+          {user?.socialProvider ? (
+            <section className="panel">
+              <h3>간편 로그인 계정</h3>
+              <p>{user.socialProvider === "kakao" ? "카카오" : "Google"} 계정으로 로그인하고 있어요. 해당 계정의 비밀번호는 제공사에서 관리합니다.</p>
+            </section>
+          ) : (
+            <form  
+              className="panel"  
+              onSubmit={(e) => {  
+                e.preventDefault();  
+                submit(  
+                  "/me/password",  
+                  Object.fromEntries(new FormData(e.currentTarget)),  
+                );  
+              }}  
+            >  
+              <h3>비밀번호 변경</h3>  
+              <Field label="현재 비밀번호">  
+                <input name="currentPassword" type="password" required />  
+              </Field>  
+              <Field label="새 비밀번호">  
+                <input  
+                  name="password"  
+                  type="password"  
+                  placeholder="영문·숫자·@!# 사용, 7~13자"  
+                  required  
+                />  
+              </Field>  
+              <Field label="새 비밀번호 재확인">  
+                <input name="passwordConfirm" type="password" required />  
+              </Field>  
+              <button className="outline">비밀번호 변경</button>  
+            </form>  
+            )}
           <form
             className="panel"
             onSubmit={(e) => {
@@ -1544,10 +1551,9 @@ export function SettingsFull({ user, onUser, logout, inquiries }) {
             <button
               className="danger"
               onClick={async () => {
-                const password = prompt(
-                  "탈퇴하려면 현재 비밀번호를 입력해주세요.",
-                );
-                if (!password || !confirm("회원탈퇴를 진행할까요?")) return;
+                const password = user?.socialProvider ? "" : prompt("탈퇴하려면 현재 비밀번호를 입력해주세요.");
+                if (!user?.socialProvider && !password) return;
+                if (!confirm("회원탈퇴를 진행할까요? 탈퇴 후 계정은 복구할 수 없습니다.")) return;
                 try {
                   await api("/me/withdraw", {
                     method: "POST",

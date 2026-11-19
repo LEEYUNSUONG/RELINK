@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import { api, resetCsrf } from "./client";
+import { SocialEntry, SocialConsent, TermsConsent } from "./SocialAuth";
 import {
   Photo,
   SearchFull,
@@ -66,12 +67,14 @@ const activityCats = {
   "사회·문화": ["봉사", "환경", "문화·예술"],
 };
 function App() {
+  const [socialMode] = useState(() => new URLSearchParams(window.location.search).get("social"));
+  useEffect(() => { if (socialMode) window.history.replaceState(null, "", window.location.pathname); }, [socialMode]);
   const [routeId, setRouteId] = useState(null),
     [roomId, setRoomId] = useState(null),
     [teamActivity, setTeamActivity] = useState(null),
     [supportTab, setSupportTab] = useState("NOTICE");
 
-  const [page, setPage] = useState("home"),
+  const [page, setPage] = useState(socialMode === "consent" ? "signup" : socialMode === "error" ? "login" : "home"),
     [user, setUser] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
@@ -355,6 +358,7 @@ function App() {
             <Auth
               key={page}
               signup={page === "signup"}
+              socialMode={socialMode}
               go={go}
               onLogin={(u) => {
                 setUser(u);
@@ -743,7 +747,7 @@ function Field({ label, error, children }) {
     </label>
   );
 }
-function Auth({ signup, go, onLogin }) {
+function Auth({ signup, socialMode, go, onLogin }) {
   const [config, setConfig] = useState({ emailVerificationRequired: false, emailEnabled: false });
   useEffect(() => {
     api("/public-config")
@@ -752,9 +756,11 @@ function Auth({ signup, go, onLogin }) {
   }, []);
 
   const [errors, setErrors] = useState({}),
-    [message, setMessage] = useState(""),
+    [message, setMessage] = useState(socialMode === "error" ? "간편 로그인 인증에 실패했어요. 다시 시도해주세요." : ""),
     [pending, setPending] = useState(false);
   const [signupEmail, setSignupEmail] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
   const [emailCodeSent, setEmailCodeSent] = useState(false);
   const [emailCodeMessage, setEmailCodeMessage] = useState("");
@@ -806,6 +812,7 @@ function Auth({ signup, go, onLogin }) {
       setPending(false);
     }
   };
+  if (socialMode === "consent") return <SocialConsent onLogin={onLogin} />;
   return (
     <div className="auth-card">
       <div className="auth-mark">
@@ -874,15 +881,19 @@ function Auth({ signup, go, onLogin }) {
             <input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="이메일로 받은 6자리 번호" minLength={6} maxLength={6} required />
           </Field>
         )}
+        {signup && (
+          <TermsConsent terms={terms} privacy={privacy} onTermsChange={setTerms} onPrivacyChange={setPrivacy} />
+        )}
         {message && (
           <p className="field-error" role="alert">
             {message}
           </p>
         )}
-        <button disabled={pending} className="primary full">
+        <button disabled={pending || (signup && (!terms || !privacy))} className="primary full">
           {pending ? "처리 중…" : signup ? "회원가입" : "로그인"}
         </button>
       </form>
+      <SocialEntry config={config} />
       {!signup && (
         <button className="text-button" onClick={() => go("recovery")}>
           아이디 찾기 · 비밀번호 재설정
