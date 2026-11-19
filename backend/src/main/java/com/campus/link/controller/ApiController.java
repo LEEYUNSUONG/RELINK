@@ -18,7 +18,7 @@ import java.time.*; import java.util.*;
  public record Signup(@NotBlank @Pattern(regexp="[A-Za-z0-9]{4,30}",message="아이디는 영문·숫자 4~30자로 입력해주세요.") String username,
  @NotBlank @Pattern(regexp="[A-Za-z0-9@!#]{7,13}",message="비밀번호는 영문·숫자·@!#를 사용해 7~13자로 입력해주세요.") String password,
  @NotBlank String passwordConfirm,@NotBlank @Email(message="이메일 형식을 확인해주세요.") String email,
- @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,String code){}
+ @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,String code,boolean termsAccepted,boolean privacyAccepted){}
  public record Login(@NotBlank String username,@NotBlank String password){}
  public record ItemInput(@NotBlank @Pattern(regexp="LOST|FOUND") String type,@NotBlank @Size(max=100) String title,
  @NotBlank @Size(max=100) String category,@Size(max=100) String subcategory,@NotBlank @Size(max=100) String location,@Size(max=100) String building,
@@ -37,7 +37,7 @@ import java.time.*; import java.util.*;
   if(!b.password.equals(b.passwordConfirm))throw new FieldError("passwordConfirm","비밀번호가 일치하지 않습니다.");
   if(users.findByUsername(b.username).isPresent())throw new FieldError("username","이미 사용 중인 아이디입니다.",409);
   String email=b.email.trim().toLowerCase(Locale.ROOT);if(users.findByEmail(email).isPresent())throw new FieldError("email","이미 사용 중인 이메일입니다.",409);
-  if(requireEmail)emailService.consume(email,"VERIFY",b.code);var u=new User();u.setEmailVerified(requireEmail);u.setUsername(b.username);u.setPassword(encoder.encode(b.password));u.setEmail(email);u.setName(b.name==null||b.name.isBlank()?b.username:b.name.trim());u.setUniversity(b.university);u.setDepartment(b.department);u.setInterests(b.interests);return users.save(u);
+  if(requireEmail)emailService.consume(email,"VERIFY",b.code);var u=new User();u.setEmailVerified(requireEmail);u.setUsername(b.username);u.setPassword(encoder.encode(b.password));u.setEmail(email);u.setName(b.name==null||b.name.isBlank()?b.username:b.name.trim());u.setUniversity(b.university);u.setDepartment(b.department);u.setInterests(b.interests);if(b.termsAccepted&&b.privacyAccepted){u.setTermsAcceptedAt(LocalDateTime.now());u.setPrivacyAcceptedAt(LocalDateTime.now());}return users.save(u);
  }
  @PostMapping("/auth/login") public User login(@Valid @RequestBody Login b,HttpServletRequest q,HttpServletResponse s){
   var u=users.findByUsername(b.username).orElseThrow(()->new FieldError("username","아이디 또는 비밀번호가 올바르지 않습니다.",401));

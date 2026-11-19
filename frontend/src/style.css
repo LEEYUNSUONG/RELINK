@@ -1964,3 +1964,28 @@ button.product {
   box-sizing: border-box;
   margin: 18px 0 0;
 }
+
+/* Email and social registration consent */
+.signup-terms { margin: 14px 0 18px; padding: 12px; border: 1px solid #d8e8df; border-radius: 12px; background: #f9fcfa; }
+.signup-terms details { margin: 6px 0 10px; color: #60746d; font-size: 11px; line-height: 1.65; }
+.signup-terms summary { cursor: pointer; text-decoration: underline; }
+.signup-terms p { margin: 6px 0 8px; text-align: left; }
+.signup-terms label { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 12px; color: #273e35; font-size: 12px; line-height: 1.5; cursor: pointer; }
+.signup-terms label input { flex: 0 0 auto; margin-top: 2px; accent-color: #26805d; }
+.social-kakao { background: #fee500; color: #251e07; border-color: #fee500; }
+.social-google { background: #fff; color: #344338; }
+.social-entry { margin-top: 20px; }
+.social-divider { display: flex; align-items: center; gap: 10px; margin: 5px 0 14px; font-size: 11px; color: #85948f; }
+.social-divider::before, .social-divider::after { content: ""; height: 1px; background: #dce8e2; flex: 1; }
+.social-button { position: relative; width: 100%; min-height: 43px; margin-top: 8px; border: 1px solid #dae5e0; border-radius: 9px; font-size: 13px; font-weight: 600; }
+.social-button:disabled { opacity: .48; cursor: not-allowed; }
+.social-button small { position: absolute; right: 12px; font-size: 10px; font-weight: normal; }
+.social-logo { position: absolute; left: 14px; font-size: 15px; }
+.google-g { font-size: 17px; color: #4285f4; font-weight: 800; }
+.social-unavailable { margin: 9px 0; color: #788a82; font-size: 11px; text-align: center; }
+.social-consent { text-align: center; }
+.social-consent .signup-terms { text-align: left; }
+.social-consent > p { margin: 10px 0; }
+.social-consent .social-email { color: #668078; font-size: 12px; }
+.social-consent .social-welcome { font-weight: 600; }
+.social-consent > .text-button { margin-top: 14px; }

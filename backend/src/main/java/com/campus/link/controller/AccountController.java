@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.*; import org.springframework.sec
 import org.springframework.beans.factory.annotation.Value; import jakarta.validation.Valid; import jakarta.validation.constraints.*; import jakarta.servlet.http.HttpServletRequest; import java.util.*;
 import static com.campus.link.controller.ApiErrors.FieldError;
 @RestController @RequestMapping("/api") @RequiredArgsConstructor public class AccountController {
- private final EmailService emails; private final UserRepository users; private final CommunityService service; private final BCryptPasswordEncoder encoder;
+ private final EmailService emails; private final UserRepository users; private final CommunityService service; private final BCryptPasswordEncoder encoder; private final SocialAuthController social;
  @Value("${app.email.require-verification:false}") boolean verification;
  @Value("${app.email.enabled:false}") boolean mailEnabled;
  @Value("${app.ai.enabled:false}") boolean aiEnabled;
@@ -18,7 +18,7 @@ import static com.campus.link.controller.ApiErrors.FieldError;
  public record VerifiedEmail(@Email @NotBlank String email,@NotBlank String code){}
  @PutMapping("/me/email") public User email(@Valid @RequestBody VerifiedEmail b,Authentication a){var u=service.user(a);if(users.findByEmail(emails.normalized(b.email)).isPresent())throw new FieldError("email","이미 사용 중인 이메일입니다.");emails.consume(b.email,"CHANGE",b.code);u.setEmail(emails.normalized(b.email));u.setEmailVerified(true);return users.save(u);}
  @PostMapping("/auth/find-id") public Object find(@Valid @RequestBody VerifiedEmail b){emails.consume(b.email,"FIND",b.code);return Map.of("username",users.findByEmail(emails.normalized(b.email)).map(User::getUsername).orElseThrow(()->new FieldError("email","계정을 찾을 수 없습니다.")));}
- public record Withdrawal(@NotBlank String password){}
- @PostMapping("/me/withdraw") public void withdraw(@Valid @RequestBody Withdrawal b,Authentication a,HttpServletRequest q){var u=service.user(a);if(!encoder.matches(b.password,u.getPassword()))throw new FieldError("password","비밀번호가 다릅니다.");u.setStatus("WITHDRAWN");u.setWithdrawnAt(java.time.LocalDateTime.now());u.setName("탈퇴회원");u.setEmail("withdrawn_"+u.getId()+"@invalid.local");u.setUniversity(null);u.setDepartment(null);u.setInterests(null);u.setPassword(encoder.encode(UUID.randomUUID().toString()));users.save(u);if(q.getSession(false)!=null)q.getSession(false).invalidate();}
- @GetMapping("/public-config") public Object config(){return Map.of("emailVerificationRequired",verification,"emailEnabled",mailEnabled,"aiEnabled",aiEnabled,"mapsEmbedKey",mapsKey);}
+ public record Withdrawal(String password){}
+ @PostMapping("/me/withdraw") public void withdraw(@Valid @RequestBody Withdrawal b,Authentication a,HttpServletRequest q){var u=service.user(a);if(u.getSocialProvider()==null&&(b.password()==null||!encoder.matches(b.password,u.getPassword())))throw new FieldError("password","비밀번호가 다릅니다.");u.setStatus("WITHDRAWN");u.setWithdrawnAt(java.time.LocalDateTime.now());u.setName("탈퇴회원");u.setEmail("withdrawn_"+u.getId()+"@invalid.local");u.setUniversity(null);u.setDepartment(null);u.setInterests(null);u.setPassword(encoder.encode(UUID.randomUUID().toString()));u.setSocialProvider(null);u.setSocialId(null);u.setTermsAcceptedAt(null);u.setPrivacyAcceptedAt(null);users.save(u);if(q.getSession(false)!=null)q.getSession(false).invalidate();}
+ @GetMapping("/public-config") public Object config(){return Map.of("emailVerificationRequired",verification,"emailEnabled",mailEnabled,"aiEnabled",aiEnabled,"mapsEmbedKey",mapsKey,"googleLoginEnabled",social.enabled("google"),"kakaoLoginEnabled",social.enabled("kakao"));}
 }
