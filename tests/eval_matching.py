@@ -40,11 +40,21 @@ def pct(v):
 
 
 def main():
-    data = json.loads((HERE / 'eval_pairs.json').read_text(encoding='utf-8'))
+    dataset_path = pathlib.Path(os.getenv('EVAL_PAIRS_FILE', str(HERE / 'eval_pairs.json')))
+    data = json.loads(dataset_path.read_text(encoding='utf-8'))
     pairs = []
     for p in data['pairs']:
         lost, _ = item(p['lost'], start=p.get('lostFrom'))
         found, _ = item(p['found'])
+        for flag in p.get('lostUncertain', []):
+            if flag == 'date':
+                lost['dateUncertain'] = True
+                lost['itemDate'] = None
+                lost.pop('itemDateFrom', None)
+            elif flag == 'location':
+                lost['locationUncertain'] = True
+                lost['building'] = None
+                lost['location'] = None
         pairs.append(dict(id=p['id'], same=p['same'], lost=lost, found=found, alt=p.get('lostAlt')))
     s = requests.Session()
     c = s.get(BASE + '/csrf').json()
@@ -81,7 +91,8 @@ def main():
              f'- 실행일: {datetime.date.today()} · 평가 쌍: {len(rows)}개 (같은 물건 {sum(r["same"] for r in rows)}개 / 다른 물건 {sum(not r["same"] for r in rows)}개)',
              f'- 가중치: {result["weights"]} (물품명·장소·날짜·카테고리·색상·설명) · 알림 기준 {notify}점 · 저장 기준 {save}점',
              f'- AI 서버: {"사용" if result["aiAvailable"] else "연결 안 됨 (규칙 엔진만 평가)"}',
-             '- 데이터: `tests/eval_pairs.json` (팀이 직접 만든 시나리오, 실제 사용자 데이터 아님)', '']
+             f'- 데이터: `{dataset_path.name}` (시나리오 자료, 실제 사용자 데이터 아님)',
+             '- 자료 설명: ' + data.get('note', ''), '']
     for threshold, label in ((notify, '알림 기준'), (save, '목록 노출 기준')):
         lines += [f'## {label} ({threshold}점 이상을 "같은 물건"으로 판단)', '',
                   '| 엔진 | 정밀도 (알림 중 실제 일치) | 재현율 (실제 일치 중 찾아냄) | 정확도 | TP | FP | FN | TN |', '|---|---|---|---|---|---|---|---|']
@@ -110,6 +121,7 @@ def main():
     lines += ['', '※ 점수는 같은 물건일 확률이 아니라 항목별 유사도에 가중치를 곱한 값입니다.']
     OUT.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     print('\n'.join(lines[:24]))
+    return result
 
 
 if __name__ == '__main__':

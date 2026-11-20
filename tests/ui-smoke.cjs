@@ -32,9 +32,16 @@ function has(text){ok(w.document.body.textContent.includes(text),'render '+text)
  w.document.querySelector('.product-click').click();await delay();has('배송비 포함 · 무료배송');has('직거래 장소 · 연성대학교 정문');
  await click('중고거래 목록');await click('상품 등록');has('가격 (원)');
  await click('홈');await click('분실물');has('검정 지갑');
- await click('공모전 · 이벤트');has('웹 공모전');
+ w.document.querySelector('.item-row').click();await delay();await click('게시글 수정');
+ ok(w.document.querySelector('[name=title]').value==='검정 지갑','edit prefilled title');
+ ok(w.document.querySelector('[name=description]').value==='특징','edit prefilled description');
+ const unknownDate=[...w.document.querySelectorAll('label')].find(x=>x.textContent.includes('분실 날짜를 모르겠어요')).querySelector('input');
+ unknownDate.click();await delay();ok(w.document.querySelector('[name=itemDate]').disabled,'unknown date disables date input');
+ const unknownPlace=[...w.document.querySelectorAll('label')].find(x=>x.textContent.includes('분실 장소를 모르겠어요')).querySelector('input');
+ unknownPlace.click();await delay();ok([...w.document.querySelectorAll('select')].some(x=>x.disabled),'unknown place disables place selector');
+ await click('홈');await click('공모전 · 이벤트');has('웹 공모전');
  await click('팀 모집');has('공모전 발표팀');await click('팀 만들기');has('모집 역할');
- await click('채팅');has('대화를 선택해주세요.');
+ await click('채팅');has('채팅방을 선택하세요.');
  await click('저장 목록');has('찜한 상품');
  await click('내 프로필');has('관심 분야');has('프로필 사진');
  await click('설정');has('차단 관리');has('이메일');

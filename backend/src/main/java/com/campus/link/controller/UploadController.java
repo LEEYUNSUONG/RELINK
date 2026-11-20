@@ -3,8 +3,8 @@ import org.springframework.web.bind.annotation.*; import org.springframework.web
 import org.springframework.http.*; import org.springframework.core.io.*; import javax.imageio.ImageIO; import java.awt.image.BufferedImage; import java.awt.Color;
 import java.nio.file.*; import java.util.*; import java.io.*;
 @RestController @RequestMapping("/api/uploads") public class UploadController {
- private final Path directory; private final com.campus.link.repo.LostItemRepository items; private final com.campus.link.service.ClaimService claims;
- public UploadController(@Value("${app.upload-dir}") String d,com.campus.link.repo.LostItemRepository items,com.campus.link.service.ClaimService claims)throws IOException{directory=Path.of(d).toAbsolutePath().normalize();Files.createDirectories(directory);this.items=items;this.claims=claims;}
+ private final com.campus.link.repo.ChatMessageRepository messages; private final Path directory; private final com.campus.link.repo.LostItemRepository items; private final com.campus.link.service.ClaimService claims;
+ public UploadController(com.campus.link.repo.ChatMessageRepository messages,@Value("${app.upload-dir}") String d,com.campus.link.repo.LostItemRepository items,com.campus.link.service.ClaimService claims)throws IOException{this.messages=messages;directory=Path.of(d).toAbsolutePath().normalize();Files.createDirectories(directory);this.items=items;this.claims=claims;}
  @PostMapping public Object upload(@RequestParam MultipartFile file)throws IOException{
   if(file.isEmpty()||file.getSize()>5*1024*1024)throw new ApiErrors.FieldError("imageUrl","5MB 이하 이미지를 선택해주세요.");
   BufferedImage input;
@@ -14,6 +14,8 @@ import java.nio.file.*; import java.util.*; import java.io.*;
  }
  @GetMapping("/{name}") public ResponseEntity<Resource> image(@PathVariable String name,org.springframework.security.core.Authentication a){if(!name.matches("[a-f0-9-]{36}\\.jpg"))return ResponseEntity.notFound().build();
   // A found item's photo file is served only to its finder and an approved claimant, even if the URL leaks.
+  var attached=messages.findAll().stream().filter(m->("/api/uploads/"+name).equals(m.getImageUrl())).toList();
+  if(!attached.isEmpty()){Long me=claims.viewerId(a);if(me==null||attached.stream().noneMatch(m->!m.isDeleted()&&(me.equals(m.getSenderId())||me.equals(m.getReceiverId()))))return ResponseEntity.notFound().build();}
   var post=items.findFirstByImageUrl("/api/uploads/"+name);
   if(post.isPresent()&&claims.view(post.get(),claims.viewerId(a)).photoHidden())return ResponseEntity.notFound().build();
   Path p=directory.resolve(name);if(!Files.isRegularFile(p))return ResponseEntity.notFound().build();return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).header("X-Content-Type-Options","nosniff").body(new FileSystemResource(p));}

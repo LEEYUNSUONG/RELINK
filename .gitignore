@@ -10,3 +10,4 @@ ai/.venv/
 .local/
 frontend/dist/
 release/*.jar
+real-evaluation/

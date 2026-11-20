@@ -12,6 +12,7 @@ public final class MatchExplainer {
  private MatchExplainer(){}
  public static final int[] DEFAULT_WEIGHTS={25,20,20,15,10,10};
  /** Grade bands: 70 is the default notification threshold, 50 the listing threshold. */
+ public static double ranking(MatchResult m){return m.getRankingScore()==null?m.getTotalScore():m.getRankingScore();}
  public static String grade(double total){return total>=80?"HIGH":total>=70?"MEDIUM":"LOW";}
  public static String gradeLabel(double total){return switch(grade(total)){case "HIGH"->"가능성 높음";case "MEDIUM"->"가능성 보통";default->"참고용";};}
 
@@ -40,18 +41,20 @@ public final class MatchExplainer {
 
   String pl,pt,pb;
   boolean alt=MatchScorer.altBuildings(lost).stream().anyMatch(b->b.equals(found.getBuilding()));
-  if(place>=.99){pl="STRONG";pt="같은 장소예요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="같은 장소";}
+  if(lost.isLocationUncertain()){pl="UNKNOWN";pt="분실 장소를 몰라 추천 점수에서 제외했어요.";pb="장소 미확인";}
+  else if(place>=.99){pl="STRONG";pt="같은 장소예요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="같은 장소";}
   else if(place>0&&alt&&!Objects.equals(lost.getBuilding(),found.getBuilding())){pl="GOOD";pt="분실 후보 장소로 적은 "+found.getBuilding()+"에서 습득됐어요.";pb="후보 장소 일치";}
   else if(place>0){pl="GOOD";pt="같은 건물"+(found.getBuilding()==null||found.getBuilding().isBlank()?"":"("+found.getBuilding()+")")+"이지만 층이나 위치가 달라요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="같은 건물";}
   else{pl="NONE";pt="장소가 달라요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="다른 장소";}
   reasons.add(new Reason("place","장소",m.getLocationScore(),w[1],pl,pt,pb));
 
   var d=MatchScorer.days(lost,found,Integer.MAX_VALUE);long days=d.isPresent()?d.getAsLong():-1;
-  boolean range=lost.getItemDateFrom()!=null&&lost.getItemDateFrom().isBefore(lost.getItemDate());
+  boolean range=lost.getItemDateFrom()!=null&&lost.getItemDate()!=null&&lost.getItemDateFrom().isBefore(lost.getItemDate());
   String dl=days<0?"NONE":days<=2?"STRONG":days<=7?"GOOD":days<=14?"WEAK":"NONE";
   String when=days<0?"날짜를 비교할 수 없어요":range&&days==0?"분실 추정 기간("+lost.getItemDateFrom()+" ~ "+lost.getItemDate()+") 안에 습득됐어요":days==0?"분실한 날(또는 하루 차이로) 습득됐어요":days==1?"분실 다음 날 습득됐어요":"분실 "+days+"일 후 습득됐어요";
   String dates=range&&days==0?"":" ("+lost.getItemDate()+" → "+found.getItemDate()+")";
-  reasons.add(new Reason("date","날짜",m.getDateScore(),w[2],dl,when+dates+".",days<=0?(range?"추정 기간 내 습득":"같은 날 습득"):days==1?"다음 날 습득":days+"일 후 습득"));
+  if(lost.isDateUncertain()){dl="UNKNOWN";when="분실 날짜를 몰라 추천 점수에서 제외했어요";dates="";}
+  reasons.add(new Reason("date","날짜",m.getDateScore(),w[2],dl,when+dates+".",lost.isDateUncertain()?"날짜 미확인":days<=0?(range?"추정 기간 내 습득":"같은 날 습득"):days==1?"다음 날 습득":days+"일 후 습득"));
 
   String cl=cat>=.99?"STRONG":"GOOD";
   reasons.add(new Reason("category","분류",m.getCategoryScore(),w[3],cl,cat>=.99?"상세 분류까지 같아요 ("+found.getCategory()+" · "+found.getSubcategory()+").":"대분류("+found.getCategory()+")만 같고 상세 분류가 달라요 ("+lost.getSubcategory()+" ↔ "+found.getSubcategory()+").",cat>=.99?"분류 일치":"대분류만 일치"));
@@ -68,17 +71,19 @@ public final class MatchExplainer {
   var weak=reasons.stream().filter(r->r.level.equals("NONE")).sorted(Comparator.comparingDouble((Reason r)->-r.max)).map(Reason::label).toList();
   var s=new StringBuilder();
   s.append(strong.isEmpty()?"뚜렷하게 일치하는 항목은 없지만 여러 항목이 조금씩 비슷해서":String.join(" · ",strong)+":");
-  s.append(switch(grade(m.getTotalScore())){case "HIGH"->" 같은 물건일 가능성이 높아요.";case "MEDIUM"->" 같은 물건일 수 있어요.";default->" 참고로 확인해 보세요.";});
+  s.append(lost.isDateUncertain()&&lost.isLocationUncertain()?" 날짜와 장소가 모두 미확인이라 참고 후보로만 제공해요.":switch(grade(ranking(m))){case "HIGH"->" 같은 물건일 가능성이 높아요.";case "MEDIUM"->" 같은 물건일 수 있어요.";default->" 참고로 확인해 보세요.";});
   if(!weak.isEmpty())s.append(" 다만 ").append(String.join("·",weak)).append("은 차이가 있어 직접 확인이 필요해요.");
-  if(m.getImageScore()!=null)s.append(" 사진 유사도는 ").append(Math.round(m.getImageScore())).append("/100이에요(총점 미포함).");
+  if(m.getImageScore()!=null)s.append(" 사진 유사도는 ").append(Math.round(m.getImageScore())).append(m.getRankingScore()==null?"/100이에요. 이전 결과라 재계산이 필요해요.":"/100이며 추천 점수에 25% 반영돼요.");
+  if(lost.isDateUncertain()||lost.isLocationUncertain())s.append(" 미확인 항목은 제외하고 확인된 항목으로 추천했어요.");
   if(!aiText)s.append(" (AI 연결 없이 규칙 기반으로 계산)");
-  return new Explanation(grade(m.getTotalScore()),gradeLabel(m.getTotalScore()),aiText?"AI":"RULE",reasons,s.toString(),strong.isEmpty()?"":String.join(" · ",strong));
+  boolean bothUnknown=lost.isDateUncertain()&&lost.isLocationUncertain();
+  return new Explanation(bothUnknown?"LOW":grade(ranking(m)),bothUnknown?"정보 미확인":gradeLabel(ranking(m)),aiText?"AI":"RULE",reasons,s.toString(),strong.isEmpty()?"":String.join(" · ",strong));
  }
 
  /** Notification body (column holds 500 chars). */
  public static String notice(Explanation e){return e.summary().length()>480?e.summary().substring(0,477)+"…":e.summary();}
  public static String title(MatchResult m,Explanation e){
-  String t="비슷한 물건이 등록됐어요 · "+Math.round(m.getTotalScore())+"점 ("+e.gradeLabel()+")"+(e.headline().isEmpty()?"":" · "+e.headline());
+  String t="비슷한 물건이 등록됐어요 · "+Math.round(ranking(m))+"점 ("+e.gradeLabel()+")"+(e.headline().isEmpty()?"":" · "+e.headline());
   return t.length()>250?t.substring(0,249)+"…":t;
  }
 }

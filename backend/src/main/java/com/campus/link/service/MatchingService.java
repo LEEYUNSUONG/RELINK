@@ -38,7 +38,7 @@ import java.util.concurrent.*;
  }
  @PreDestroy void stop(){worker.shutdownNow();}
 
- private boolean complete(LostItem i){return i.getItemDate()!=null&&java.util.stream.Stream.of(i.getTitle(),i.getDescription(),i.getCategory(),i.getLocation(),i.getColor()).allMatch(x->x!=null&&!x.isBlank());}
+ private boolean complete(LostItem i){return (i.getItemDate()!=null||("LOST".equals(i.getType())&&i.isDateUncertain()))&&(i.getLocation()!=null&&!i.getLocation().isBlank()||i.isLocationUncertain())&&java.util.stream.Stream.of(i.getTitle(),i.getDescription(),i.getCategory(),i.getColor()).allMatch(x->x!=null&&!x.isBlank());}
  private static double number(Map<?,?> m,String key){Object value=m.get(key);if(!(value instanceof Number n)||!Double.isFinite(n.doubleValue())||n.doubleValue()<0||n.doubleValue()>1.0000001)throw new IllegalStateException("Invalid AI response: "+key);return Math.min(1,n.doubleValue());}
  /** The AI server checks the date window itself, so send the lost post with its effective date for this pair. */
  public static LostItem forAi(LostItem lost,LostItem found,long days){
@@ -58,7 +58,7 @@ import java.util.concurrent.*;
   });
  }
 
- public Map<String,Object> match(LostItem current){
+ public synchronized Map<String,Object> match(LostItem current){
   if(!"ACTIVE".equals(current.getStatus())||!complete(current)){
    items.setMatching(current.getId(),"COMPLETE","필수 항목이 없거나 진행 중이 아닌 게시글이라 매칭하지 않았어요.",null);
    return Map.of("status","INSUFFICIENT_DATA_OR_INACTIVE","compared",0,"message","필수 항목이 없거나 해결된 게시글입니다.");
@@ -89,10 +89,10 @@ import java.util.concurrent.*;
   var scored=new ArrayList<MatchResult>();
   for(var c:candidates){
    var comp=aiText.containsKey(c)?c.rule.withText(aiText.get(c)[0],aiText.get(c)[1]):c.rule;
-   double total=comp.total(weights);if(total<config.getSaveThreshold())continue;
+   double total=comp.total(weights);double rank=MatchPolicy.rank(comp,weights,c.lost,photo.get(c));if(rank<config.getSaveThreshold())continue;
    var v=comp.values();var m=new MatchResult();m.setLostId(c.lost.getId());m.setFoundId(c.found.getId());
    m.setItemScore(v[0]*weights[0]);m.setLocationScore(v[1]*weights[1]);m.setDateScore(v[2]*weights[2]);m.setCategoryScore(v[3]*weights[3]);m.setColorScore(v[4]*weights[4]);m.setDescriptionScore(v[5]*weights[5]);
-   m.setTotalScore(total);m.setImageScore(photo.get(c));m.setScoringEngine(engine);m.setModelVersion(modelVersion);m.setWeights(config.weightsText());
+   m.setTotalScore(total);m.setRankingScore(rank);m.setNotificationEligible(MatchPolicy.notify(comp,c.lost,photo.get(c),rank,config.getNotifyThreshold()));m.setDateUncertain(c.lost.isDateUncertain());m.setLocationUncertain(c.lost.isLocationUncertain());m.setImageScore(photo.get(c));m.setScoringEngine(engine);m.setModelVersion(modelVersion);m.setWeights(config.weightsText());
    m.setAiMessage(MatchExplainer.explain(m,c.lost,c.found).summary());scored.add(m);
   }
   final String usedEngine=engine;
@@ -101,7 +101,7 @@ import java.util.concurrent.*;
    for(var m:scored){
     var previous=results.findByLostIdAndFoundId(m.getLostId(),m.getFoundId());
     previous.ifPresent(p->{m.setId(p.getId());m.setNotified(p.isNotified());m.setCreatedAt(p.getCreatedAt());m.setFeedback(p.getFeedback());m.setFeedbackAt(p.getFeedbackAt());});
-    if(m.getTotalScore()>=config.getNotifyThreshold()&&!m.isNotified()&&!"WRONG".equals(m.getFeedback())){
+    if(m.isNotificationEligible()&&!m.isNotified()&&!"WRONG".equals(m.getFeedback())){
      var l=items.findById(m.getLostId()).orElseThrow();var f=items.findById(m.getFoundId()).orElseThrow();
      var why=MatchExplainer.explain(m,l,f);
      for(Long uid:new HashSet<>(List.of(l.getUserId(),f.getUserId())))community.notify(uid,"LOST_MATCH",MatchExplainer.title(m,why),MatchExplainer.notice(why),"/lost/"+(uid.equals(l.getUserId())?l.getId():f.getId()));
@@ -126,5 +126,10 @@ import java.util.concurrent.*;
    if("RULE".equals(i.getMatchingEngine())||"FAILED".equals(i.getMatchingStatus())||("PENDING".equals(i.getMatchingStatus())&&(i.getMatchedAt()==null||i.getMatchedAt().isBefore(stale))))matchLater(i.getId());
  }
  /** Nightly refresh so every active post is compared with the latest posts and weights (report 12주차 Scheduler). */
+ @Scheduled(fixedDelay=600000,initialDelay=10000) public void upgradeLegacyScores(){
+  var ids=new HashSet<Long>();
+  for(var r:results.findAll())if(r.getRankingScore()==null){ids.add(r.getLostId());ids.add(r.getFoundId());}
+  for(Long id:ids)items.findById(id).filter(i->"ACTIVE".equals(i.getStatus())).ifPresent(i->matchLater(id));
+ }
  @Scheduled(cron="0 0 4 * * *",zone="Asia/Seoul") public void nightly(){for(var i:items.findByStatus("ACTIVE"))matchLater(i.getId());}
 }

@@ -6,6 +6,7 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
  Long userId; String type; String title; String category; String subcategory; String location; String building; String color;
  /** Lost: latest possible date (or the exact date). Found: the date it was found. */
  LocalDate itemDate;
+ boolean dateUncertain=false; boolean locationUncertain=false;
  /** Lost only, optional: earliest possible date when the owner is unsure (range itemDateFrom..itemDate). */
  LocalDate itemDateFrom;
  /** Lost only, optional: up to two other buildings where it may have been lost (comma separated). */

@@ -38,7 +38,8 @@ class RelinkMatchingTest {
   // Calibrated with the default floor 0.3: cosine .8 → .714, .9 → .857.
   assertEquals(25*.5/.7,m.getItemScore(),1e-9);assertEquals(20,m.getLocationScore());assertEquals(20,m.getDateScore());assertEquals(15,m.getCategoryScore());assertEquals(10*.6/.7,m.getDescriptionScore(),1e-9);
   assertEquals(91.43,m.getTotalScore(),1e-9);assertEquals(88,m.getImageScore());assertEquals("25,20,20,15,10,10",m.getWeights());
-  verify(community).notify(eq(1L),eq("LOST_MATCH"),contains("91점 (가능성 높음)"),anyString(),eq("/lost/1"));
+  assertEquals(87.57,m.getRankingScore(),.001);assertTrue(m.isNotificationEligible());
+  verify(community).notify(eq(1L),eq("LOST_MATCH"),contains("88점 (가능성 높음)"),anyString(),eq("/lost/1"));
   verify(community).notify(eq(2L),eq("LOST_MATCH"),anyString(),anyString(),eq("/lost/2"));
   verify(items).setMatching(eq(1L),eq("COMPLETE"),anyString(),eq("AI"));
  }

@@ -13,10 +13,10 @@ import java.util.*;
 import static com.campus.link.controller.ApiErrors.FieldError;
 /** A provider-neutral, explicitly configured feed. No scraping or invented provider API. */
 @Service public class ActivityFeedService {
- private final OpportunityRepository repository; private final ObjectMapper json; private final String url,token;
+ private final CommunityService community; private final com.campus.link.repo.UserRepository users; private final OpportunityRepository repository; private final ObjectMapper json; private final String url,token;
  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
  private volatile Map<String,Object> status=Map.of("state","NOT_RUN");
- public ActivityFeedService(OpportunityRepository repository,ObjectMapper json,@Value("${ACTIVITY_FEED_URL:}") String url,@Value("${ACTIVITY_FEED_TOKEN:}") String token){this.repository=repository;this.json=json;this.url=url;this.token=token;}
+ public ActivityFeedService(CommunityService community,com.campus.link.repo.UserRepository users,OpportunityRepository repository,ObjectMapper json,@Value("${ACTIVITY_FEED_URL:}") String url,@Value("${ACTIVITY_FEED_TOKEN:}") String token){this.community=community;this.users=users;this.repository=repository;this.json=json;this.url=url;this.token=token;}
  public Map<String,Object> status(){return Map.of("configured",!url.isBlank(),"lastRun",status);}
  @Scheduled(fixedDelayString="${ACTIVITY_FEED_INTERVAL_MS:21600000}",initialDelay=60000) public void scheduled(){if(!url.isBlank())try{sync();}catch(Exception ignored){}}
  public synchronized Map<String,Object> sync(){
@@ -37,7 +37,7 @@ import static com.campus.link.controller.ApiErrors.FieldError;
    LocalDate deadline;try{deadline=LocalDate.parse(n.path("deadline").asText());}catch(Exception e){skipped++;continue;}
    if(key.isBlank()||key.length()>200||title.isBlank()||title.length()>100||summary.isBlank()||summary.length()>3000||!List.of("공모전","대외활동","이벤트").contains(type)||!link.matches("https://[^\\s]+")||link.length()>255){skipped++;continue;}
    var found=repository.findAll().stream().filter(o->key.equals(o.getSourceKey())).findFirst();var o=found.orElseGet(Opportunity::new);
-   o.setSourceKey(key);o.setTitle(title);o.setType(type);o.setSummary(summary);o.setSourceUrl(link);o.setDeadline(deadline);o.setCountry("KR");o.setField(text(n,"field"));o.setSubfield(text(n,"subfield"));o.setHost(text(n,"host"));o.setTarget(text(n,"target"));o.setRegion(text(n,"region"));o.setRelatedDepartment(text(n,"relatedDepartment"));o.setSkills(text(n,"skills"));o.setCollectedAt(LocalDateTime.now());repository.save(o);if(found.isPresent())updated++;else added++;
+   o.setSourceKey(key);o.setTitle(title);o.setType(type);o.setSummary(summary);o.setSourceUrl(link);o.setDeadline(deadline);o.setCountry("KR");o.setField(text(n,"field"));o.setSubfield(text(n,"subfield"));o.setHost(text(n,"host"));o.setTarget(text(n,"target"));o.setRegion(text(n,"region"));o.setRelatedDepartment(text(n,"relatedDepartment"));o.setSkills(text(n,"skills"));o.setCollectedAt(LocalDateTime.now());repository.save(o);if(found.isPresent())updated++;else {added++;community.activityNotices(o,users.findByStatus("ACTIVE"));}
   }
   return Map.of("added",added,"updated",updated,"skipped",skipped);
  }

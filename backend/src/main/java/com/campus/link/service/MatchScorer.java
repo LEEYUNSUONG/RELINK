@@ -37,6 +37,7 @@ public final class MatchScorer {
  public static List<String> altBuildings(LostItem i){if(i.getAltBuildings()==null||i.getAltBuildings().isBlank())return List.of();return Arrays.stream(i.getAltBuildings().split(",")).map(String::trim).filter(s->!s.isBlank()).toList();}
  /** Same place (same building and floor, or same address) 1.0, same building 0.6, a lost post's alternative building 0.6, else 0. */
  public static double place(LostItem lost,LostItem found){
+  if(lost.isLocationUncertain())return 0;
   String lb=building(lost),fb=building(found);
   if(!lb.isBlank()&&norm(lb).equals(norm(fb))){
    if(norm(lost.getLocation()).equals(norm(found.getLocation())))return 1;
@@ -50,7 +51,9 @@ public final class MatchScorer {
   * A find dated one day before the loss is tolerated as 0 (users often misremember). Empty = outside the window.
   */
  public static OptionalLong days(LostItem lost,LostItem found,int maxDays){
-  if(lost.getItemDate()==null||found.getItemDate()==null)return OptionalLong.empty();
+  if(found.getItemDate()==null)return OptionalLong.empty();
+  if(lost.isDateUncertain())return OptionalLong.of(0);
+  if(lost.getItemDate()==null)return OptionalLong.empty();
   LocalDate to=lost.getItemDate(),from=lost.getItemDateFrom()!=null&&lost.getItemDateFrom().isBefore(to)?lost.getItemDateFrom():to,f=found.getItemDate();
   long d=f.isBefore(from)?ChronoUnit.DAYS.between(from,f):f.isAfter(to)?ChronoUnit.DAYS.between(to,f):0;
   if(d==-1)d=0;
@@ -67,6 +70,6 @@ public final class MatchScorer {
  public static Optional<Components> score(LostItem lost,LostItem found,int maxDays,Map<String,String> colorGroups){
   if(norm(lost.getCategory()).isEmpty()||!norm(lost.getCategory()).equals(norm(found.getCategory())))return Optional.empty();
   var d=days(lost,found,maxDays);if(d.isEmpty())return Optional.empty();
-  return Optional.of(new Components(name(lost.getTitle(),found.getTitle()),place(lost,found),date(d.getAsLong()),category(lost,found),color(lost.getColor(),found.getColor(),colorGroups),overlap(lost.getDescription(),found.getDescription())));
+  return Optional.of(new Components(name(lost.getTitle(),found.getTitle()),place(lost,found),lost.isDateUncertain()?0:date(d.getAsLong()),category(lost,found),color(lost.getColor(),found.getColor(),colorGroups),overlap(lost.getDescription(),found.getDescription())));
  }
 }

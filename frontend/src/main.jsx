@@ -1057,20 +1057,22 @@ function useCodes() {
   return codes;
 }
 const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
-function Register({ type, onDone, cancel }) {
+function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
   const formRef = useRef(null);
   const classifyRequest = useRef(0);
   const manualCategory = useRef(0);
   const manualColor = useRef(0);
+  const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
+  const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
   const firstCat = codes.categories[0]?.name || "";
-  const [category, setCategory] = useState(firstCat),
-    [subcategory, setSubcategory] = useState(codes.categories[0]?.subs[0] || ""),
-    [color, setColor] = useState(""),
-    [building, setBuilding] = useState(""),
-    [alts, setAlts] = useState(["", ""]),
-    [image, setImage] = useState(""),
+  const [category, setCategory] = useState(initial?.category || firstCat),
+    [subcategory, setSubcategory] = useState(initial?.subcategory || codes.categories[0]?.subs[0] || ""),
+    [color, setColor] = useState(initial?.color || ""),
+    [building, setBuilding] = useState(initial?.building || ""),
+    [alts, setAlts] = useState(initial?.altBuildings?.split(",") || ["", ""]),
+    [image, setImage] = useState(initial?.imageUrl || ""),
     [uploading, setUploading] = useState(false),
     [analyzing, setAnalyzing] = useState(false),
     [analysis, setAnalysis] = useState(""),
@@ -1088,6 +1090,7 @@ function Register({ type, onDone, cancel }) {
       setSubcategory(codes.categories[0]?.subs[0] || "");
     }
   }, [codes]);
+  useEffect(() => {if(initial && formRef.current){for(const key of ["title","description","itemDate","itemDateFrom","hiddenFeatures","verificationQuestion","location"]){const el=formRef.current.elements.namedItem(key);if(el)el.value=key==="location"?(initial.location || "").replace(initial.building || "", "").trim():(initial[key] || "");}}}, [initial]);
   const touched = () => {
     revision.current++;
     setAnalysis("");
@@ -1148,6 +1151,8 @@ function Register({ type, onDone, cancel }) {
       subcategory,
       color,
       building,
+      dateUncertain: type === "LOST" && dateUncertain,
+      locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
       location: [building, f.location?.trim()].filter(Boolean).join(" "),
     };
@@ -1155,12 +1160,14 @@ function Register({ type, onDone, cancel }) {
       b.altBuildings = alts.filter((x) => x && x !== building);
       if (!b.itemDateFrom) delete b.itemDateFrom;
     } else delete b.itemDateFrom;
+    if(b.dateUncertain){b.itemDate=null;delete b.itemDateFrom;}
+    if(b.locationUncertain){b.location=null;b.building=null;b.altBuildings=[];}
     return b;
   };
   const save = async (b) => {
     setPending(true);
     try {
-      onDone(await api("/lost", { method: "POST", body: b }));
+      onDone(await api(initial ? "/lost/"+initial.id : "/lost", { method: initial ? "PUT" : "POST", body: b }));
     } catch (x) {
       setErrors(x.fields || {});
       setMessage(x.message);
@@ -1173,10 +1180,11 @@ function Register({ type, onDone, cancel }) {
     setErrors({});
     setMessage("");
     const b = body();
-    if (!building) {
+    if (!building && !(type === "LOST" && locationUncertain)) {
       setErrors({ location: "장소를 선택해주세요." });
       return;
     }
+    if(initial){await save(b);return;}
     // 중복 게시물 탐지 (report 3.3): warn before saving, never block.
     setPending(true);
     try {
@@ -1197,7 +1205,7 @@ function Register({ type, onDone, cancel }) {
   return (
     <>
       <Title
-        text={type === "LOST" ? "분실물 신고" : "습득물 등록"}
+        text={initial ? "게시글 수정" : type === "LOST" ? "분실물 신고" : "습득물 등록"}
         subtitle="사진을 올리면 AI가 분류와 색상을 자동 입력해요. 확인 후 자유롭게 수정해주세요."
       />
       <form ref={formRef} className="panel register-form" onSubmit={submit} onChange={touched} noValidate>
@@ -1323,17 +1331,18 @@ function Register({ type, onDone, cancel }) {
                 </select>
               </Field>
               <Field label={(type === "LOST" ? "분실 날짜" : "습득 날짜") + " *"} error={errors.itemDate}>
-                <input type="date" name="itemDate" max={new Date().toLocaleDateString("sv-SE")} />
+                <input type="date" name="itemDate" disabled={dateUncertain} max={new Date().toLocaleDateString("sv-SE")} />
               </Field>
             </div>
-            {type === "LOST" && (
+            {type === "LOST" && <div className="two"><label><input type="checkbox" checked={dateUncertain} onChange={e=>{setDateUncertain(e.target.checked);touched();}}/> 분실 날짜를 모르겠어요</label><label><input type="checkbox" checked={locationUncertain} onChange={e=>{setLocationUncertain(e.target.checked);touched();}}/> 분실 장소를 모르겠어요</label></div>}
+            {type === "LOST" && !dateUncertain && (
               <Field label="언제 잃어버렸는지 확실하지 않다면: 이 날부터 (선택)" error={errors.itemDateFrom}>
                 <input type="date" name="itemDateFrom" max={new Date().toLocaleDateString("sv-SE")} />
                 <small className="caption">위 분실 날짜까지의 기간 안에 습득된 물건은 날짜 점수를 높게 받아요.</small>
               </Field>
             )}
             <Field label="장소 *" error={errors.location}>
-              <select value={building} onChange={(e) => setBuilding(e.target.value)}>
+              <select value={building} disabled={locationUncertain} onChange={(e) => setBuilding(e.target.value)}>
                 <option value="">장소를 선택해주세요</option>
                 {codes.places.map((place) => (
                   <option key={place} value={place}>{place}</option>
@@ -1484,6 +1493,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
     [recalculating, setRecalculating] = useState(false),
     [summary, setSummary] = useState(i.matchingMessage || ""),
     [matching, setMatching] = useState(i.matchingStatus);
+  const [editing,setEditing]=useState(false);
   const mine = user?.id === i.userId;
   const load = () => {
     setLoading(true);
@@ -1515,8 +1525,9 @@ function Detail({ item: i, user, onResolve, back, open }) {
         // keep polling
       }
     }, 2500);
-    return () => clearInterval(timer);
+  return () => clearInterval(timer);
   }, [matching, i.id, mine]);
+    if(editing) return <Register type={i.type} initial={i} cancel={()=>setEditing(false)} onDone={x=>{setEditing(false);onResolve(x);}} />;
   return (
     <>
       <button className="text-button" onClick={back}>
@@ -1552,7 +1563,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
               </React.Fragment>
             ))}
           </dl>
-          <p className="description">{i.description}</p>
+          <p className="description">{i.description}</p>{(i.dateUncertain || i.locationUncertain) && <p className="caption">{i.dateUncertain && "분실 날짜 미확인 "}{i.locationUncertain && "분실 장소 미확인"} · 후보는 넓게 추천하며 직접 확인이 필요합니다.</p>}{mine && i.status === "ACTIVE" && <button className="secondary" onClick={()=>setEditing(true)}>게시글 수정</button>}
           {mine && i.status === "ACTIVE" && (
             <button
               className="primary"
@@ -1579,7 +1590,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
         <>
           <Title
             text="비슷한 물건 추천"
-            subtitle="100점 기준 매칭 점수입니다. 카테고리·색상·장소·날짜는 코드표 규칙으로, 물건명·특이사항은 AI 의미 비교로 계산해요. 사진 점수는 별도입니다."
+            subtitle="100점 기준 매칭 점수입니다. 카테고리·색상·장소·날짜는 코드표 규칙으로, 물건명·특이사항은 AI 의미 비교로 계산해요. 사진이 있으면 추천 점수에 25% 반영하며, 모르는 날짜·장소는 제외해 계산해요. 기본 점수와 추천 점수는 일치 확률이 아닙니다."
           />
           {i.status === "ACTIVE" && <button className="outline" disabled={recalculating || loading} onClick={async () => {
             setRecalculating(true); setError("");
@@ -1598,14 +1609,14 @@ function Detail({ item: i, user, onResolve, back, open }) {
               <ItemRow item={item} open={open} />
               <div className="score-total">
                 <strong>
-                  {s.totalScore.toFixed(1)}
-                  <small> / 100점</small>
+                  {(s.rankingScore ?? s.totalScore).toFixed(1)}
+                  <small> 추천 점수 / 100점</small>
                 </strong>
                 {why && <span className={"badge grade-" + why.grade.toLowerCase()}>{why.gradeLabel}</span>}
                 <span className="badge">{s.scoringEngine === "AI" ? "RELINK AI 매칭" : why ? "규칙 기반 점수" : "이전 버전 점수 · 재계산 필요"}</span>
               </div>
               <p className={why ? "match-summary" : "caption"}>{why ? why.summary : "이전 버전 점수입니다. AI 점수 다시 계산을 눌러 갱신해주세요."}</p>
-              {s.scoringEngine === "AI" && <p className="caption">{s.imageScore != null ? "사진 유사도: " + s.imageScore.toFixed(1) + " / 100 (총점에 합산하지 않음)" : "양쪽 사진이 없거나 비교할 수 없어 사진 점수를 생략했습니다."}</p>}
+              {s.scoringEngine === "AI" && <p className="caption">{s.imageScore != null ? "사진 유사도: " + s.imageScore.toFixed(1) + (s.rankingScore == null ? " / 100 · 이전 결과로 재계산 필요" : " / 100 · 추천 반영 25% · 기본 점수 " + s.totalScore.toFixed(1)) : "양쪽 사진이 없거나 비교할 수 없어 사진 점수를 생략했습니다."}</p>}
               {why && (
                 <ul className="reason-list">
                   {why.reasons.map((r) => (
