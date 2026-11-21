@@ -27,6 +27,7 @@ import {
   KeyRound,
   Mail,
   CheckCircle2,
+  LifeBuoy,
 } from "lucide-react";
 const categories = {
   "도서·문구": ["전공책", "일반도서", "수험서", "필기구", "필통"],
@@ -252,7 +253,22 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
     [message, setMessage] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
   const [buyOpen, setBuyOpen] = useState(false);
-  useEffect(() => { setPhotoIndex(0); setBuyOpen(false); }, [selected]);
+  const [checkoutShipping, setCheckoutShipping] = useState("");
+  const [checkoutRecipient, setCheckoutRecipient] = useState("");
+  const [checkoutPhone, setCheckoutPhone] = useState("");
+  const [checkoutAddress, setCheckoutAddress] = useState("");
+  const [checkoutDetailAddress, setCheckoutDetailAddress] = useState("");
+  const [checkoutAgreed, setCheckoutAgreed] = useState(false);
+  useEffect(() => {
+    setPhotoIndex(0);
+    setBuyOpen(false);
+    setCheckoutShipping("");
+    setCheckoutRecipient("");
+    setCheckoutPhone("");
+    setCheckoutAddress("");
+    setCheckoutDetailAddress("");
+    setCheckoutAgreed(false);
+  }, [selected]);
   useEffect(() => {
     if (!buyOpen) return;
     const onEscape = (event) => { if (event.key === "Escape") setBuyOpen(false); };
@@ -263,6 +279,19 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
     saves = useSaves(user);
   const p = detail.data?.product;
   const photos = p?.imageUrls?.length ? p.imageUrls : p?.imageUrl ? [p.imageUrl] : [];
+  const checkoutOptions = !p ? [] : [
+    ...(p.directTrade ? [{ id: "direct", name: "직거래", fee: 0, hint: p.meetingPlace || "판매자와 장소 협의" }] : []),
+    ...(p.shipping ? (
+      p.shippingIncluded ? [{ id: "included", name: "일반 택배", fee: 0, hint: "배송비 포함 · 무료배송" }] :
+      [
+        ["regular", "일반 택배", p.shippingFee],
+        ["cu", "CU 반값택배", p.cuShippingFee],
+        ["gs", "GS 반값택배", p.gsShippingFee],
+      ].filter(([, fee]) => fee != null).map(([id, name, fee]) => ({ id, name, fee, hint: "배송비 " + Number(fee).toLocaleString() + "원" }))
+    ) : []),
+  ];
+  const selectedCheckout = checkoutOptions.find((option) => option.id === checkoutShipping) || checkoutOptions[0];
+  const checkoutTotal = Number(p?.price || 0) + Number(selectedCheckout?.fee || 0);
   const safe = async (fn) => {
     setMessage("");
     try {
@@ -520,45 +549,128 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
             {buyOpen && user && user.id !== p.sellerId && p.status === "SELLING" && (
               <div className="market-purchase-overlay" onClick={() => setBuyOpen(false)}>
                 <section
-                  className="market-purchase-dialog"
+                  className="market-purchase-dialog market-checkout-dialog"
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="market-purchase-title"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  <button type="button" className="market-purchase-close" aria-label="구매 안내 닫기" onClick={() => setBuyOpen(false)}>
-                    <X size={20} />
-                  </button>
-                  <div className="market-purchase-icon"><ShoppingBag size={24} /></div>
-                  <h2 id="market-purchase-title">구매하기</h2>
-                  <p className="market-purchase-intro">구매 전 상품 정보를 확인하고 판매자와 거래 방법을 협의해 주세요.</p>
-                  <div className="market-purchase-summary">
-                    {photos.length > 0 ? (
-                      <img src={photos[0]} alt="" />
-                    ) : <div className="market-purchase-placeholder"><ShoppingCart size={25} /></div>}
+                  <div className="market-checkout-heading">
                     <div>
-                      <strong>{p.title}</strong>
-                      <b>{p.price.toLocaleString()}원</b>
-                      <span>{[p.shipping && "택배", p.directTrade && "직거래"].filter(Boolean).join(" · ") || "판매자와 거래 방법 협의"}</span>
+                      <span className="market-checkout-eyebrow"><ShoppingBag size={15} /> CAMPUS LINK CHECKOUT</span>
+                      <h2 id="market-purchase-title">구매 정보 확인</h2>
+                      <p>상품과 거래 방식을 확인하는 구매창이에요.</p>
+                    </div>
+                    <button type="button" className="market-purchase-close" aria-label="구매창 닫기" onClick={() => setBuyOpen(false)}>
+                      <X size={21} />
+                    </button>
+                  </div>
+
+                  <div className="market-checkout-content">
+                    <div className="market-checkout-section">
+                      <h3>상품 정보</h3>
+                      <div className="market-purchase-summary">
+                        {photos.length ? <img src={photos[0]} alt={p.title + " 상품 사진"} /> :
+                          <div className="market-purchase-placeholder"><ShoppingCart size={25} /></div>}
+                        <div>
+                          <strong>{p.title}</strong>
+                          <b>{Number(p.price).toLocaleString()}원</b>
+                          <span>상품 상태 · {p.conditionText || "상태 미입력"}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="market-checkout-section">
+                      <h3>거래 방식</h3>
+                      {checkoutOptions.length ? (
+                        <div className="market-checkout-shipping-list">
+                          {checkoutOptions.map((option) => (
+                            <label className={"market-checkout-shipping " + (selectedCheckout?.id === option.id ? "selected" : "")} key={option.id}>
+                              <input
+                                type="radio"
+                                name="checkoutShipping"
+                                checked={selectedCheckout?.id === option.id}
+                                onChange={() => setCheckoutShipping(option.id)}
+                              />
+                              <span>
+                                <strong>{option.name}</strong>
+                                <small>{option.hint}</small>
+                              </span>
+                              <b>{option.fee === 0 ? "무료" : Number(option.fee).toLocaleString() + "원"}</b>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="market-checkout-unavailable">등록된 거래 방식이 없어요. 판매자에게 배송·직거래 가능 여부를 먼저 확인해 주세요.</div>
+                      )}
+                    </div>
+
+                    {selectedCheckout && selectedCheckout.id !== "direct" && (
+                      <div className="market-checkout-section">
+                        <h3>배송지 정보</h3>
+                        <p className="market-checkout-helper">결제 기능 준비 중에는 입력하신 정보가 저장되거나 판매자에게 전송되지 않아요.</p>
+                        <div className="market-checkout-address">
+                          <div className="market-checkout-input-row">
+                            <label>받는 사람
+                              <input value={checkoutRecipient} onChange={(e) => setCheckoutRecipient(e.target.value)} placeholder="수령인 이름" maxLength={40} />
+                            </label>
+                            <label>연락처
+                              <input value={checkoutPhone} onChange={(e) => setCheckoutPhone(e.target.value)} placeholder="010-0000-0000" inputMode="tel" maxLength={20} />
+                            </label>
+                          </div>
+                          <label>배송 주소
+                            <input value={checkoutAddress} onChange={(e) => setCheckoutAddress(e.target.value)} placeholder={selectedCheckout.id === "cu" || selectedCheckout.id === "gs" ? "수령할 편의점 지점 또는 주소" : "도로명 주소"} maxLength={200} />
+                          </label>
+                          <label>상세 주소
+                            <input value={checkoutDetailAddress} onChange={(e) => setCheckoutDetailAddress(e.target.value)} placeholder="동·호수, 배송 요청사항 등" maxLength={200} />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="market-checkout-section">
+                      <h3>할인</h3>
+                      <div className="market-checkout-simple-row">
+                        <span>쿠폰</span>
+                        <small>현재 적용할 수 있는 쿠폰이 없어요.</small>
+                      </div>
+                    </div>
+
+                    <div className="market-checkout-section">
+                      <div className="market-checkout-payment-title">
+                        <h3>결제 수단</h3>
+                        <span>서비스 연동 준비 중</span>
+                      </div>
+                      <div className="market-checkout-payments">
+                        {["네이버페이", "카드 결제", "토스페이", "카카오페이"].map((name) => (
+                          <label key={name} className="market-checkout-payment-option">
+                            <input type="radio" disabled name="paymentMethod" />
+                            <span>{name}</span>
+                            <small>준비 중</small>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="market-purchase-notice">
+                        <Shield size={18} />
+                        <p>아직 Campus Link는 온라인 결제·주문 기능이 연결되지 않았어요. 결제 정보는 입력받지 않으며, 이 화면에서는 실제 결제나 구매 확정이 진행되지 않습니다.</p>
+                      </div>
                     </div>
                   </div>
-                  <div className="market-purchase-notice">
-                    <Shield size={17} />
-                    <p>현재 RELINK에는 온라인 결제 기능이 없어요. 이 버튼은 결제나 구매 확정을 진행하지 않으며, 판매자와 채팅을 시작합니다.</p>
-                  </div>
-                  <div className="market-purchase-actions">
-                    <button type="button" className="outline" onClick={() => setBuyOpen(false)}>취소</button>
-                    <button
-                      type="button"
-                      className="primary"
-                      autoFocus
-                      onClick={() => safe(async () => {
-                        setBuyOpen(false);
-                        await chat("PRODUCT", p.id);
-                      })}
-                    >
-                      <MessageCircle size={17} /> 판매자와 구매 상담하기
+
+                  <div className="market-checkout-footer">
+                    <div className="market-checkout-price">
+                      <span>상품 금액 <b>{Number(p.price).toLocaleString()}원</b></span>
+                      <span>배송비 <b>{selectedCheckout ? (Number(selectedCheckout.fee) ? Number(selectedCheckout.fee).toLocaleString() + "원" : "무료") : "확인 필요"}</b></span>
+                      <strong>예상 합계 <em>{checkoutOptions.length ? checkoutTotal.toLocaleString() + "원" : "확인 필요"}</em></strong>
+                    </div>
+                    <label className="market-checkout-agree">
+                      <input type="checkbox" checked={checkoutAgreed} onChange={(e) => setCheckoutAgreed(e.target.checked)} />
+                      <span>상품 정보와 거래 조건을 확인했어요.</span>
+                    </label>
+                    <button type="button" className="primary market-checkout-submit" disabled>
+                      결제 기능 준비 중
                     </button>
+                    <small>안전한 결제 서비스가 연결되면 이곳에서 구매를 진행할 수 있어요.</small>
                   </div>
                 </section>
               </div>
@@ -761,7 +873,7 @@ function parseActivitySections(value) {
   }
 }
 
-export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
+export function ActivitiesFull({ items, teams = [], user, login, createTeam, viewTeam, initialId }) {
   const [detail, setDetail] = useState(
       items.find((x) => x.id === initialId) || null,
     ),
@@ -772,6 +884,14 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
     [msg, setMsg] = useState("");
   const [registrationPreview, setRegistrationPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [detailTab, setDetailTab] = useState("details");
+  const [inquiryText, setInquiryText] = useState("");
+  const [inquiryBusy, setInquiryBusy] = useState(false);
+  useEffect(() => {
+    setDetailTab("details");
+    setInquiryText("");
+    setMsg("");
+  }, [detail?.id]);
   useEffect(() => {
     if (!detail?.id) return;
     let cancelled = false;
@@ -806,6 +926,9 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
     ? registrationPreview.sections : parseActivitySections(detail?.detailsJson);
   const detailPoster = registrationPreview?.posterUrl || detail?.imageUrl;
   const registrationUrl = registrationPreview?.formUrl || detail?.applicationUrl;
+  const relatedTeams = detail
+    ? teams.filter((team) => Number(team.opportunityId) === Number(detail.id))
+    : [];
   return (
     <>
       {detail ? (
@@ -820,116 +943,235 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
               {detail.sourceKey?.startsWith("kstartup:") && (
                 <span className="activity-provider">K-Startup · 공공데이터포털</span>
               )}
+              {detail.deadline && <span className="activity-detail-deadline">{detail.deadline} 접수 마감</span>}
             </div>
             <h1>{detail.title}</h1>
-            <p className="activity-detail-subtitle">모집 요약부터 신청 조건까지 한눈에 확인해 보세요.</p>
-
-            <div className="activity-fact-grid">
-              {(detail.startDate || detail.deadline) && (
-                <div className="activity-fact"><span>접수 기간</span>
-                  <strong>{detail.startDate || "시작일 확인"} ~ {detail.deadline || "마감일 확인"}</strong>
+            <p className="activity-detail-subtitle">모집 정보와 지원 조건을 확인하고, 함께할 팀원을 찾아보세요.</p>
+            <div className="activity-detail-hero">
+              <div className="activity-detail-hero-poster">
+                {detailPoster ? (
+                  <img
+                    src={detailPoster}
+                    alt={detail.title + " 모집 포스터"}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="activity-detail-poster-placeholder">
+                    <Trophy size={40} />
+                    <span>공식 포스터가 등록되지 않았어요</span>
+                  </div>
+                )}
+                <small>공고 포스터 · 원본 정보는 공식 안내에서 확인할 수 있어요.</small>
+              </div>
+              <div className="activity-detail-hero-copy">
+                <div className="activity-detail-overview-label">모집 정보</div>
+                <dl className="activity-detail-info-list">
+                  <div><dt>주최·주관</dt><dd>{detail.host || "주최기관 확인 필요"}</dd></div>
+                  <div><dt>접수 기간</dt><dd>{detail.startDate || "시작일 확인"} ~ {detail.deadline || "마감일 확인"}</dd></div>
+                  <div><dt>모집 대상</dt><dd>{detail.target || "공식 공고 확인"}</dd></div>
+                  {detail.region && <div><dt>활동 지역</dt><dd>{detail.region}</dd></div>}
+                  {(detail.field || detail.subfield) && (
+                    <div><dt>활동 분야</dt><dd>{[detail.field, detail.subfield].filter(Boolean).join(" · ")}</dd></div>
+                  )}
+                  {detail.skills && <div><dt>관련 역량</dt><dd>{detail.skills}</dd></div>}
+                </dl>
+                <div className="activity-detail-team-actions">
+                  <button className="primary" onClick={() => (user ? createTeam(detail) : login())}>
+                    <Plus size={17} />팀 등록
+                  </button>
+                  <button className="outline" onClick={() => setDetailTab("teams")}>
+                    <Users size={17} />팀 모집 목록{relatedTeams.length ? " " + relatedTeams.length : ""}
+                  </button>
+                  <button className="outline" onClick={() => setDetailTab("inquiry")}>
+                    <MessageCircle size={17} />운영자 문의
+                  </button>
                 </div>
-              )}
-              {detail.target && <div className="activity-fact"><span>모집 대상</span><strong>{detail.target}</strong></div>}
-              {detail.host && <div className="activity-fact"><span>주관 기관</span><strong>{detail.host}</strong></div>}
-              {detail.region && <div className="activity-fact"><span>모집 지역</span><strong>{detail.region}</strong></div>}
-              {(detail.field || detail.subfield) && (
-                <div className="activity-fact"><span>분야</span>
-                  <strong>{[detail.field, detail.subfield].filter(Boolean).join(" / ")}</strong>
-                </div>
-              )}
+                <p className="activity-detail-team-hint">팀 등록은 Campus Link 팀 모집 게시판에 연결돼요. 운영자 문의는 공모전 주최기관으로 전송되지 않아요.</p>
+              </div>
             </div>
 
-            <div className="activity-summary-panel">
-              <span className="activity-summary-eyebrow">공고 핵심 내용</span>
-              <p>{summarizeActivityContent(detail.summary, 450)}</p>
-              <small>공식 공고에서 가져온 내용이에요. 마감 시간과 상세 자격은 접수 페이지에서 다시 확인해 주세요.</small>
+            <div className="activity-detail-tabs" role="tablist" aria-label="공모전 상세 메뉴">
+              {[
+                ["details", "상세 내용"],
+                ["teams", "팀 모집" + (relatedTeams.length ? " (" + relatedTeams.length + ")" : "")],
+                ["inquiry", "운영자 문의"],
+              ].map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={detailTab === tab}
+                  className={detailTab === tab ? "selected" : ""}
+                  onClick={() => setDetailTab(tab)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {detailPoster && (
-              <div className="activity-poster-wrap">
-                <h2 className="activity-detail-heading">모집 포스터</h2>
-                <img
-                  className="activity-poster"
-                  src={detailPoster}
-                  alt={detail.title + " 모집 포스터"}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
+            {detailTab === "details" ? (
+              <div className="activity-detail-tab-panel" role="tabpanel">
+                <div className="activity-summary-panel">
+                  <span className="activity-summary-eyebrow">공고 한눈에 보기</span>
+                  <p>{summarizeActivityContent(detail.summary, 450)}</p>
+                  <small>공식 자료를 요약한 내용으로, 상세 조건과 일정은 원문을 확인해 주세요.</small>
+                </div>
+                <div className="activity-detail-section-heading">
+                  <h2>상세 모집 안내</h2>
+                  <span>주최기관 제공 정보</span>
+                </div>
+                {previewLoading && <p className="activity-preview-loading">공개 접수 페이지의 상세 안내를 불러오는 중…</p>}
+                {registrationPreview?.available && (
+                  <div className="activity-registration-intro">
+                    <span>접수 페이지에서 확인한 내용</span>
+                    {registrationPreview.lead && <p>{registrationPreview.lead}</p>}
+                  </div>
+                )}
+                {detailSections.length > 0 ? (
+                  <div className="activity-sections">
+                    {detailSections.map((section, index) => (
+                      <article className="activity-section" key={section.label + index}>
+                        <h3>{section.label}</h3>
+                        <p>{section.text}</p>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="activity-no-details">
+                    <p className="description activity-full-description">{detail.summary}</p>
+                    <small>공개 접수 페이지에서 추가 상세 정보를 가져오지 못했어요. 일정·혜택·자격은 공식 공고에서 확인해 주세요.</small>
+                  </div>
+                )}
+                <div className="activity-source-notice">
+                  <Shield size={18} />
+                  <p>공고 내용과 접수 일정은 변경될 수 있어요. 신청하기 전에 공식 안내에서 최종 확인해 주세요.</p>
+                </div>
+                <div className="activity-detail-footer-actions">
+                  <button
+                    className="outline"
+                    onClick={async () => {
+                      if (!user) { login(); return; }
+                      try {
+                        await saves.toggle("ACTIVITY", detail.id);
+                      } catch (e) {
+                        setMsg(e.message);
+                      }
+                    }}
+                  >
+                    <Bookmark size={17} />
+                    {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
+                  </button>
+                  {detail.sourceUrl?.startsWith("https://") && (
+                    <a className="primary link-button" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
+                      공식 안내 · 지원 <ChevronRight size={16} />
+                    </a>
+                  )}
+                  {registrationUrl?.startsWith("https://") && registrationUrl !== detail.sourceUrl && (
+                    <a className="outline link-button" href={registrationUrl} target="_blank" rel="noopener noreferrer">
+                      접수하러 가기 <ChevronRight size={16} />
+                    </a>
+                  )}
+                </div>
               </div>
-            )}
-            <h2 className="activity-detail-heading">상세 모집 안내</h2>
-            {previewLoading && <p className="activity-preview-loading">공개 접수 페이지의 상세 안내를 불러오는 중…</p>}
-            {registrationPreview?.available && (
-              <div className="activity-registration-intro">
-                <span>접수 페이지에서 확인한 내용</span>
-                {registrationPreview.lead && <p>{registrationPreview.lead}</p>}
-              </div>
-            )}
-            {detailSections.length > 0 ? (
-              <div className="activity-sections">
-                {detailSections.map((section, index) => (
-                  <article className="activity-section" key={section.label + index}>
-                    <h3>{section.label}</h3>
-                    <p>{section.text}</p>
-                  </article>
-                ))}
+            ) : detailTab === "teams" ? (
+              <div className="activity-detail-tab-panel" role="tabpanel">
+                <div className="activity-detail-section-heading">
+                  <div>
+                    <h2>이 공고의 팀 모집</h2>
+                    <p>같은 활동에 참여할 팀원을 찾고 있어요.</p>
+                  </div>
+                  <button className="primary" onClick={() => (user ? createTeam(detail) : login())}>
+                    <Plus size={16} />팀 등록
+                  </button>
+                </div>
+                {relatedTeams.length ? (
+                  <div className="activity-related-team-list">
+                    {relatedTeams.map((team) => (
+                      <button className="activity-related-team-card" key={team.id} onClick={() => viewTeam?.(team.id)}>
+                        <div className="activity-related-team-head">
+                          <span className={team.status === "CLOSED" ? "badge" : "badge purple"}>
+                            {team.status === "CLOSED" ? "모집 마감" : "모집 중"}
+                          </span>
+                          <small>모집 {team.recruitCount || 0}명{team.deadline ? " · " + team.deadline + " 마감" : ""}</small>
+                        </div>
+                        <h3>{team.title}</h3>
+                        <p>{team.content}</p>
+                        <div className="activity-related-team-bottom">
+                          <span>{team.roles ? team.roles.split("|").filter(Boolean).join(" · ") : "모집 역할 미정"}</span>
+                          <span>팀 정보 보기 <ChevronRight size={15} /></span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="activity-teams-empty">
+                    <Users size={32} />
+                    <h3>아직 이 공고에 등록된 팀이 없어요.</h3>
+                    <p>첫 번째 팀을 등록하고 함께할 팀원을 모집해 보세요.</p>
+                    <button className="primary" onClick={() => (user ? createTeam(detail) : login())}>팀 등록하기</button>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="activity-no-details">
-                <p className="description activity-full-description">{detail.summary}</p>
-                <small>공개 접수 페이지에서 더 자세한 정보를 가져오지 못했어요. 일정·장소·혜택은 주최기관의 원문에서 확인해 주세요.</small>
+              <div className="activity-detail-tab-panel" role="tabpanel">
+                <div className="activity-detail-section-heading">
+                  <h2>공고 정보 문의</h2>
+                </div>
+                <div className="activity-inquiry-notice">
+                  <LifeBuoy size={20} />
+                  <p><strong>문의 수신: Campus Link 운영자</strong>
+                    <span>공고 정보의 오류·누락 등 서비스 관련 문의를 접수해요. 공모전 참가 자격이나 심사 문의는 공식 주최기관에 직접 연락해 주세요. 이메일이 자동 발송되는 기능은 아니에요.</span>
+                  </p>
+                </div>
+                {!user ? (
+                  <div className="activity-inquiry-login">
+                    <p>문의 접수와 답변 확인은 로그인 후 이용할 수 있어요.</p>
+                    <button className="primary" onClick={login}>로그인 후 문의하기</button>
+                  </div>
+                ) : (
+                  <form className="activity-inquiry-form" onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (inquiryBusy || !inquiryText.trim()) return;
+                    setInquiryBusy(true);
+                    setMsg("");
+                    try {
+                      await api("/inquiries", {
+                        method: "POST",
+                        body: {
+                          category: "이용 문의",
+                          title: ("[공모전 정보 문의] " + detail.title).slice(0, 100),
+                          content: inquiryText.trim() + "\n\n관련 공고: " + detail.title.slice(0, 120) + "\n" + (detail.sourceUrl || ""),
+                        },
+                      });
+                      setInquiryText("");
+                      setMsg("Campus Link 운영자에게 문의가 접수됐어요. 답변은 지원 > 문의 내역에서 확인할 수 있어요.");
+                    } catch (e) {
+                      setMsg(e.message);
+                    } finally {
+                      setInquiryBusy(false);
+                    }
+                  }}>
+                    <Field label="관련 공고">
+                      <input value={detail.title} readOnly />
+                    </Field>
+                    <Field label="문의 내용">
+                      <textarea
+                        value={inquiryText}
+                        onChange={(e) => setInquiryText(e.target.value)}
+                        maxLength={3500}
+                        rows={6}
+                        placeholder="공고 정보에서 확인이 필요한 내용을 적어주세요."
+                        required
+                      />
+                    </Field>
+                    <button className="primary" disabled={inquiryBusy || !inquiryText.trim()}>
+                      <Send size={16} />{inquiryBusy ? "접수 중…" : "Campus Link 운영자에게 문의"}
+                    </button>
+                  </form>
+                )}
               </div>
             )}
-            <div className="activity-source-notice">
-              <Shield size={18} />
-              <p>신청 조건이나 일정은 변경될 수 있어요. 지원하기 전에 주최기관의 공식 페이지에서 최종 확인해 주세요.</p>
-            </div>
-            <div className="button-row">
-              <button
-                className="outline"
-                onClick={async () => {
-                  if (!user) {
-                    login();
-                    return;
-                  }
-                  try {
-                    await saves.toggle("ACTIVITY", detail.id);
-                  } catch (e) {
-                    setMsg(e.message);
-                  }
-                }}
-              >
-                <Bookmark size={17} />
-                {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
-              </button>
-              {detail.sourceUrl?.startsWith("https://") && (
-                <a
-                  className="primary link-button"
-                  href={detail.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  공식 안내 · 지원
-                </a>
-              )}
-              {registrationUrl?.startsWith("https://") && registrationUrl !== detail.sourceUrl && (
-                <a
-                  className="outline link-button"
-                  href={registrationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  접수하러 가기
-                </a>
-              )}
-              <button
-                className="primary"
-                onClick={() => (user ? createTeam(detail) : login())}
-              >
-                <Users size={17} />이 활동으로 팀 만들기
-              </button>
-            </div>
             <Banner text={msg} />
           </section>
         </>
