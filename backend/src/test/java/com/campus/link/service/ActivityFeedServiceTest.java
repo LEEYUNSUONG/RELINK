@@ -37,7 +37,7 @@ class ActivityFeedServiceTest {
             storedSources.add(source);
             return source;
         });
-        service = new ActivityFeedService(opportunities, sources, json, "", "", "");
+        service = new ActivityFeedService(opportunities, sources, json, "", "", "", "");
     }
 
     private String feed(String firstId, String firstDeadline, String secondId, String secondDeadline) {
