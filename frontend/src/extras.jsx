@@ -251,7 +251,6 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
   useEffect(() => setPhotoIndex(0), [selected]);
   const detail = useLoad(selected ? "/products/" + selected : null, [items]),
     saves = useSaves(user);
-  const rooms = useLoad(user && selected ? "/rooms" : null, [selected]);
   const p = detail.data?.product;
   const photos = p?.imageUrls?.length ? p.imageUrls : p?.imageUrl ? [p.imageUrl] : [];
   const safe = async (fn) => {
@@ -426,40 +425,16 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                   </button>
                 )}
                 {user?.id === p.sellerId && p.status !== "SOLD" && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const id = Number(
-                        new FormData(e.currentTarget).get("buyer"),
-                      );
-                      safe(async () => {
-                        await api("/products/" + p.id + "/complete", {
-                          method: "POST",
-                          body: { buyerId: id },
-                        });
-                        detail.reload();
-                        refresh();
-                      });
-                    }}
-                  >
-                    <Field label="채팅한 구매자에게 거래 완료">
-                      <select name="buyer" required>
-                        <option value="">구매자 선택</option>
-                        {(rooms.data || [])
-                          .filter(
-                            (x) =>
-                              x.room.kind === "PRODUCT" &&
-                              x.room.targetId === p.id,
-                          )
-                          .map((x) => (
-                            <option key={x.room.id} value={x.otherId}>
-                              {x.otherName}
-                            </option>
-                          ))}
-                      </select>
-                    </Field>
-                    <button className="outline">거래 완료</button>
-                  </form>
+                  <div className="market-complete-action">
+                    <p>판매가 끝났다면 구매자를 지정하지 않고 완료 처리할 수 있어요.</p>
+                    <button type="button" className="primary" onClick={() => safe(async () => {
+                      if (!confirm("이 상품을 판매 완료로 변경할까요? 완료 후에는 판매중으로 되돌릴 수 없어요.")) return;
+                      await api("/products/" + p.id + "/complete", { method: "POST", body: {} });
+                      detail.reload();
+                      refresh();
+                    })}>판매 완료로 표시</button>
+                    <small>구매자 정보 없이 완료하면 거래 후기는 작성할 수 없어요.</small>
+                  </div>
                 )}
               </div>
             </div>
