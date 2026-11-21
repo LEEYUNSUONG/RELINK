@@ -2739,3 +2739,12 @@ button.product {
   color: #405969;
   overflow-wrap: anywhere;
 }
+
+.activity-provider {
+  display: inline-block;
+  margin-left: 9px;
+  color: #6a8393;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
