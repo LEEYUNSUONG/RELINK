@@ -34,6 +34,7 @@ import java.time.*; import java.util.*;
  @GetMapping("/csrf") public Object csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @PostMapping("/auth/signup") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
  public User signup(@Valid @RequestBody Signup b){
+  if(!UniversityDirectory.valid(b.university))throw new FieldError("university","등록된 대학교를 검색 목록에서 선택해주세요.");
   if(!b.termsAccepted||!b.privacyAccepted)throw new FieldError("terms","서비스 이용약관과 개인정보 수집·이용에 모두 동의해주세요.");
   if(!b.password.equals(b.passwordConfirm))throw new FieldError("passwordConfirm","비밀번호가 일치하지 않습니다.");
   if(users.findByUsername(b.username).isPresent())throw new FieldError("username","이미 사용 중인 아이디입니다.",409);
@@ -46,8 +47,9 @@ import java.time.*; import java.util.*;
   q.getSession();q.changeSessionId();var context=SecurityContextHolder.createEmptyContext();context.setAuthentication(new UsernamePasswordAuthenticationToken(u.getId().toString(),null,List.of(new SimpleGrantedAuthority("ROLE_"+u.getRole()))));SecurityContextHolder.setContext(context);contexts.saveContext(context,q,s);return u;
  }
  @GetMapping("/me") public User me(Authentication a){return account(a);}
+ @GetMapping("/universities") public List<String> universities(){return UniversityDirectory.NAMES;}
  public record Profile(@NotBlank @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]{36}\\.jpg$") String profileImage){}
- @PutMapping("/me") public User profile(@Valid @RequestBody Profile p,Authentication a){var u=account(a);u.setName(p.name);u.setUniversity(p.university);u.setDepartment(p.department);u.setInterests(p.interests);u.setProfileImage(p.profileImage);return users.save(u);}
+ @PutMapping("/me") public User profile(@Valid @RequestBody Profile p,Authentication a){var u=account(a);if(!UniversityDirectory.valid(p.university))throw new FieldError("university","등록된 대학교를 검색 목록에서 선택해주세요.");u.setName(p.name);u.setUniversity(p.university);u.setDepartment(p.department);u.setInterests(p.interests);u.setProfileImage(p.profileImage);return users.save(u);}
  /** Search (report API 2.2): optional type, category, building, date range and keyword filters. */
  @GetMapping("/lost") public List<LostItem> list(@RequestParam(required=false) String type,@RequestParam(required=false) String category,@RequestParam(required=false) String location,
   @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,@RequestParam(required=false) String q,Authentication a){
