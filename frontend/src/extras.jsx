@@ -245,6 +245,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
     [create, setCreate] = useState(startCreate),
     [q, setQ] = useState(""),
     [cat, setCat] = useState(""),
+    [sort, setSort] = useState("recent"),
     [message, setMessage] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => setPhotoIndex(0), [selected]);
@@ -506,76 +507,123 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
               ))}
               {!detail.data.reviews.length && <p>아직 후기가 없어요.</p>}
             </section>
-          </>
-        )}
-      </>
-    );
-  const shown = items.filter(
-    (p) =>
-      (!cat || p.category === cat || p.category?.split(/\s*\/\s*/).at(-1) === cat) &&
-      [p.title, p.description].join(" ").includes(q),
-  );
+  const keyword = q.trim().toLocaleLowerCase("ko-KR");
+  const shown = items.filter((product) => {
+    const parts = (product.category || "").split(/\s*\/\s*/);
+    const matchesCategory = !cat || product.category === cat || parts[0] === cat || parts.at(-1) === cat;
+    const text = [product.title, product.description, product.category].join(" ").toLocaleLowerCase("ko-KR");
+    return matchesCategory && text.includes(keyword);
+  }).sort((a, b) => sort === "price-low"
+    ? a.price - b.price
+    : sort === "price-high"
+      ? b.price - a.price
+      : (b.id || 0) - (a.id || 0));
+  const resetFilters = () => { setQ(""); setCat(""); setSort("recent"); };
   return (
-    <>
+    <div className="marketplace-page">
       <Title
         actions={
-          <button
-            className="primary"
-            onClick={() => (user ? setCreate(true) : login())}
-          >
-            <Plus size={17} />
-            상품 등록
+          <button className="primary marketplace-register" onClick={() => (user ? setCreate(true) : login())}>
+            <Plus size={17} /> 상품 등록
           </button>
         }
         description="필요한 물건을 사고, 나누는 캠퍼스 장터"
       >
         중고거래
       </Title>
-      <div className="filterbar">
-        <Filter options={categories} value={cat} onChange={setCat} />
-        <form
-          className="searchbox"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (q.trim())
-              api("/search-log", {
-                method: "POST",
-                body: { keyword: q },
-              }).catch(() => {});
-          }}
-        >
-          <Search size={16} />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="상품 검색"
-          />
-          <button>검색</button>
-        </form>
-      </div>
-      <div className="cards">
-        {shown.map((p) => (
-          <button
-            className="panel product product-click"
-            key={p.id}
-            onClick={() => setSelected(p.id)}
-          >
-            {p.imageUrl ? (
-              <img className="product-photo" src={p.imageUrl} alt={p.title} />
-            ) : (
-              <div className="product-art">
-                <ShoppingCart size={40} />
-              </div>
-            )}
-            <span className="badge">{p.category}</span>
-            {p.status === "RESERVED" && <span className="badge gold">예약중</span>}
-            {p.status === "SOLD" && <span className="badge muted">판매완료</span>}
-            <h3>{p.title}</h3>
-            <strong>{p.price.toLocaleString()}원</strong>
+      <section className="marketplace-hero" aria-label="중고거래 소개">
+        <div className="marketplace-hero-copy">
+          <span className="marketplace-eyebrow"><ShoppingCart size={15} /> CAMPUS LINK MARKET</span>
+          <h3>필요한 물건을 더 가까이, <br/>캠퍼스에서 가볍게 거래해요.</h3>
+          <p>전공책부터 생활용품까지. 물건을 찾아보고 채팅으로 거래 방법을 확인하세요.</p>
+        </div>
+        <div className="marketplace-hero-features">
+          <div><Shield size={20} /><span><b>거래 전 확인</b><small>가격·상태·사진 꼼꼼히 살펴보기</small></span></div>
+          <div><MessageCircle size={20} /><span><b>채팅으로 소통</b><small>직거래 위치와 배송 방식 협의하기</small></span></div>
+        </div>
+      </section>
+      <section className="marketplace-discover" aria-label="상품 찾기">
+        <div className="marketplace-section-label"><b>카테고리 둘러보기</b><small>원하는 분야를 골라보세요</small></div>
+        <div className="marketplace-quick-categories">
+          <button type="button" className={!cat ? "selected" : ""} aria-pressed={!cat} onClick={() => setCat("")}>
+            전체 <span>{items.length}</span>
           </button>
-        ))}
+          {Object.keys(categories).map((name) => {
+            const count = items.filter((item) => (item.category || "").split(/\s*\/\s*/)[0] === name).length;
+            return <button type="button" key={name} className={cat === name ? "selected" : ""} aria-pressed={cat === name} onClick={() => setCat(name)}>
+              {name}<span>{count}</span>
+            </button>;
+          })}
+        </div>
+        <div className="filterbar marketplace-filterbar">
+          <Filter options={categories} value={cat} onChange={setCat} />
+          <form className="searchbox marketplace-search" onSubmit={(event) => {
+            event.preventDefault();
+            if (keyword) api("/search-log", { method: "POST", body: { keyword: q.trim() } }).catch(() => {});
+          }}>
+            <Search size={18} aria-hidden="true" />
+            <input aria-label="중고거래 상품 검색" value={q} onChange={(event) => setQ(event.target.value)} placeholder="상품명, 카테고리, 키워드 검색" />
+            <button type="submit" className="marketplace-search-button">검색</button>
+          </form>
+        </div>
+      </section>
+      <div className="marketplace-results">
+        <div className="marketplace-results-heading">
+          <b>{keyword || cat ? "검색 결과" : "전체 상품"} <span>{shown.length}</span></b>
+          {Boolean(keyword || cat) && <button type="button" className="marketplace-clear" onClick={resetFilters}>필터 초기화</button>}
+        </div>
+        <label className="marketplace-sort"><span>정렬</span>
+          <select aria-label="상품 정렬" value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="recent">최신순</option>
+            <option value="price-low">낮은 가격순</option>
+            <option value="price-high">높은 가격순</option>
+          </select>
+        </label>
       </div>
-      {!shown.length && <Empty />}
+      {shown.length ? (
+        <div className="cards marketplace-cards">
+          {shown.map((product) => (
+            <button className="panel product product-click marketplace-card" key={product.id} onClick={() => setSelected(product.id)}>
+              <div className="marketplace-card-media">
+                {product.imageUrl ? <img className="product-photo" src={product.imageUrl} alt={product.title} /> :
+                  <div className="product-art"><ShoppingCart size={37} /></div>}
+                <span className={"marketplace-item-status " + (product.status === "SOLD" ? "sold" : product.status === "RESERVED" ? "reserved" : "")}>
+                  {product.status === "SOLD" ? "판매완료" : product.status === "RESERVED" ? "예약중" : "판매중"}
+                </span>
+              </div>
+              <div className="marketplace-card-content">
+                <small className="marketplace-item-category">{product.category}</small>
+                <h3>{product.title}</h3>
+                <strong>{product.price.toLocaleString()}원</strong>
+                <div className="marketplace-card-meta">
+                  <span>{product.shipping && product.directTrade ? "택배 · 직거래" : product.shipping ? "택배" : product.directTrade ? "직거래" : "거래 방식 협의"}</span>
+                  <span>{product.createdAt?.slice(0, 10) || ""}</span>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <section className="marketplace-empty">
+          <div className="marketplace-empty-icon"><ShoppingCart size={31} /></div>
+          <span className="marketplace-empty-tag">{keyword || cat ? "검색 결과가 없어요" : "첫 거래를 기다리고 있어요"}</span>
+          <h3>{keyword || cat ? "조건에 맞는 상품이 없어요" : "아직 등록된 중고거래 상품이 없어요"}</h3>
+          <p>{keyword || cat
+            ? "다른 검색어를 입력하거나 카테고리 필터를 해제해보세요."
+            : "사용하지 않는 물건을 올려 캠퍼스의 첫 거래를 시작해보세요."}</p>
+          <button type="button" className="primary" onClick={keyword || cat ? resetFilters : () => (user ? setCreate(true) : login())}>
+            {keyword || cat ? "전체 상품 보기" : <><Plus size={16} /> 첫 상품 등록하기</>}
+          </button>
+          <div className="marketplace-empty-tips">
+            <span><Shield size={16}/> 거래 전 상품 상태 확인</span>
+            <span><MessageCircle size={16}/> 채팅으로 거래 장소 협의</span>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+shown.length && <Empty />}
     </>
   );
 }
