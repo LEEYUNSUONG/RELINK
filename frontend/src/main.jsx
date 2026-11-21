@@ -572,9 +572,11 @@ function App() {
                 key={routeId || "opps"}
                 initialId={routeId}
                 items={data.opps}
+                teams={data.teams}
                 user={user}
                 login={() => go("login")}
                 createTeam={createTeam}
+                viewTeam={(id) => visit("teams", id)}
               />
             )}
             {page === "teams" && (
