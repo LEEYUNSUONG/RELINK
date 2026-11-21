@@ -24,6 +24,7 @@ import {
   Menu,
   RefreshCw,
   Lock,
+  Shield,
 } from "lucide-react";
 import "./style.css";
 import { api, resetCsrf } from "./client";
@@ -696,10 +697,77 @@ function App() {
             )}
           </>
         )}
-        <footer>
-          <Sprout size={17} /> Campus Link{" "}
-          <span>같은 캠퍼스, 더 가까운 하루</span>
-        </footer>
+        {auth ? (
+          <footer>
+            <Sprout size={17} /> Campus Link{" "}
+            <span>같은 캠퍼스, 더 가까운 하루</span>
+          </footer>
+        ) : (
+          <footer className="site-footer">
+            <div className="site-footer-top">
+              <div className="site-footer-intro">
+                <span className="site-footer-overline">RELINK · CAMPUS LINK</span>
+                <h2>캠퍼스의 일상에<br />더 가까운 연결.</h2>
+                <p>
+                  필요한 물건을 나누고, 잃어버린 물건을 찾고,<br className="site-footer-desktop-break" />
+                  함께할 사람과 기회를 만나는 캠퍼스 생활 플랫폼입니다.
+                </p>
+              </div>
+              <div className="site-footer-help">
+                <span className="site-footer-help-label"><LifeBuoy size={18} /> CONTACT · 고객지원</span>
+                <h3>이용 중 도움이 필요하신가요?</h3>
+                <p>서비스 오류, 계정 문제, 게시물 신고 등 궁금한 내용을 남겨주세요.</p>
+                <div className="site-footer-help-actions">
+                  <button type="button" className="site-footer-primary" onClick={() => { setSupportTab("WRITE"); go("support"); }}>
+                    문의하기 <ArrowRight size={15} />
+                  </button>
+                  <button type="button" className="site-footer-secondary" onClick={() => { setSupportTab("FAQ"); go("support"); }}>
+                    자주 묻는 질문 <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="site-footer-links">
+              <section>
+                <h3>캠퍼스 서비스</h3>
+                <button type="button" onClick={() => go("market")}>중고거래</button>
+                <button type="button" onClick={() => go("lost")}>분실물 · 습득물</button>
+                <button type="button" onClick={() => go("opps")}>공모전 · 이벤트</button>
+                <button type="button" onClick={() => go("teams")}>팀 모집</button>
+              </section>
+              <section>
+                <h3>고객지원</h3>
+                <button type="button" onClick={() => { setSupportTab("NOTICE"); go("support"); }}>공지사항</button>
+                <button type="button" onClick={() => { setSupportTab("FAQ"); go("support"); }}>자주 묻는 질문</button>
+                <button type="button" onClick={() => { setSupportTab("WRITE"); go("support"); }}>1:1 문의하기</button>
+                {user && <button type="button" onClick={() => { setSupportTab("HISTORY"); go("support"); }}>내 문의 내역</button>}
+              </section>
+              <section>
+                <h3>안내 · 정책</h3>
+                <button type="button" onClick={() => go("terms")}>이용약관 · 개인정보 안내</button>
+                <p>현재 교내 프로젝트용 약관 초안을 확인할 수 있습니다.</p>
+              </section>
+              <section className="site-footer-safety">
+                <h3><Shield size={16} /> 안전한 캠퍼스 거래</h3>
+                <p>거래 전 물품의 상태와 가격을 확인하고, 의심스러운 게시물은 지원 메뉴로 알려주세요.</p>
+                <button type="button" onClick={() => { setSupportTab("WRITE"); go("support"); }}>
+                  신고 · 문의 접수 <ArrowRight size={14} />
+                </button>
+              </section>
+            </div>
+            <div className="site-footer-bottom">
+              <div className="site-footer-brandline">
+                <Sprout size={20} />
+                <strong>RELINK</strong>
+                <span>Campus Link · 같은 캠퍼스, 더 가까운 하루</span>
+              </div>
+              <p>RELINK는 캠퍼스 구성원들이 정보를 공유하는 프로젝트 서비스입니다. 게시물의 내용과 개인 간 거래 조건은 이용자가 직접 확인해주세요.</p>
+              <button type="button" className="site-footer-top-button" aria-label="페이지 맨 위로 이동" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                맨 위로 ↑
+              </button>
+            </div>
+          </footer>
+        )}
       </main>
     </>
   );
