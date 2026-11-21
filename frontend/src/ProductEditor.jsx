@@ -28,6 +28,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const [sub, setSub] = useState(initialParts.at(-1) || catalog[initialTop || Object.keys(catalog)[0]][0]);
   const [images, setImages] = useState(initial?.imageUrls?.length ? initial.imageUrls : initial?.imageUrl ? [initial.imageUrl] : []);
   const [aiOn, setAiOn] = useState(true), [analyzing, setAnalyzing] = useState(false);
+  const [aiStatus, setAiStatus] = useState(null);
   const [suggestion, setSuggestion] = useState(null), [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false);
   const [shipping, setShipping] = useState(initial?.shipping ?? false);
@@ -41,6 +42,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const titleManuallyEdited = useRef(Boolean(initial?.title));
   const autoTitle = useRef("");
   const request = useRef(0), manual = useRef(0), form = useRef(null);
+  useEffect(() => { let active = true; api("/ai/status").then(result => { if (active) setAiStatus(result); }).catch(() => { if (active) setAiStatus({ available: false, message: "AI 서버 상태를 확인할 수 없어요." }); }); return () => { active = false; }; }, []);
   useEffect(() => { let active = true; api("/market-codes").then(c => { if (active && c && !Array.isArray(c) && Object.keys(c).length && Object.values(c).every(v => Array.isArray(v) && v.length)) setCatalog(c); }).catch(() => {}); return () => { active = false; request.current++; }; }, []);
   useEffect(() => {
     if (!drawer) return;
@@ -67,6 +69,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url } });
       if (id !== request.current) return;
       setSuggestion(d);
+      if (!d.available) setAiStatus({ available: false, message: d.message || "AI 서버가 꺼져 있어요." });
       if (d.available && edit === manual.current) {
         if (catalog[d.category]?.includes(d.subcategory)) { setTop(d.category); setSub(d.subcategory); }
         const titles = suggestedTitles(d);
@@ -109,9 +112,15 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   return <>
     <div className="section-title"><h2>{initial ? "상품 수정" : "상품 등록"}</h2></div>
     <form ref={form} className="panel market-editor" onSubmit={save}>
-      <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리와 색상을 확인하고 제목 초안을 추천해요. 결과는 직접 수정할 수 있어요.</p></div>
-        <label className="ai-toggle"><span>AI {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
+      <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리를 추천하고 제목 초안도 제안해요. 선택과 입력은 언제든 직접 수정할 수 있어요.</p></div>
+        <label className="ai-toggle"><span>자동 분석 {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
       </div>
+      <div className={"market-ai-service " + (aiStatus?.available ? "ready" : "inactive")} role="status">
+        <span className="market-ai-service-dot" />
+        <span>{!aiStatus ? "AI 서버 연결 상태 확인 중…" : aiStatus.available ? "AI 분석 서버 연결됨 · 사진을 올리면 분석할 수 있어요." : (aiStatus.message || "AI 분석 서버가 꺼져 있어요.")}</span>
+        <button type="button" onClick={() => api("/ai/status").then(setAiStatus).catch(() => setAiStatus({ available: false, message: "AI 서버 상태를 확인할 수 없어요." }))}>새로 확인</button>
+      </div>
+      {aiStatus && !aiStatus.available && <p className="market-ai-service-tip">화면의 자동 분석 토글과 실제 AI 서버 실행은 별개예요. 서버 설정에서 AI_ENABLED=true로 켜고 Python AI 서버를 실행해야 분석할 수 있어요.</p>}
       <div className="market-form-row"><b>상품 이미지</b><div><div className="market-photo-list">
         {images.map((url, i) => <div key={`${i}-${url}`}><Photo value={url} onChange={v => photoChanged(i, v)} onBusyChange={setUploading} disabled={uploading || busy} deleteMode="corner"/>{i === 0 && <small>대표 사진</small>}</div>)}
         {images.length < 5 && <Photo value="" onChange={v => photoChanged(images.length, v)} onBusyChange={setUploading} disabled={uploading || busy}/>}
