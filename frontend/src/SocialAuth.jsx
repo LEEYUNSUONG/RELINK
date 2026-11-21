@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api, resetCsrf } from "./client";
 
 export function TermsConsent({ terms, privacy, onTermsChange, onPrivacyChange }) {
