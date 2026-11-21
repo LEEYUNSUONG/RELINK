@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.net.http.*;
 import java.text.Normalizer;
 import java.time.*;
@@ -22,7 +24,7 @@ public class ActivityFeedService {
     private final OpportunityRepository repository;
     private final OpportunitySourceRepository sourceRepository;
     private final ObjectMapper json;
-    private final String url, token, feedsJson;
+    private final String url, token, feedsJson, kstartupKey;
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
         .followRedirects(HttpClient.Redirect.NEVER)
@@ -35,7 +37,8 @@ public class ActivityFeedService {
         ObjectMapper json,
         @Value("${ACTIVITY_FEED_URL:}") String url,
         @Value("${ACTIVITY_FEED_TOKEN:}") String token,
-        @Value("${ACTIVITY_FEEDS_JSON:}") String feedsJson
+        @Value("${ACTIVITY_FEEDS_JSON:}") String feedsJson,
+        @Value("${KSTARTUP_API_KEY:}") String kstartupKey
     ) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
@@ -43,15 +46,16 @@ public class ActivityFeedService {
         this.url = url;
         this.token = token;
         this.feedsJson = feedsJson;
+        this.kstartupKey = kstartupKey;
     }
 
     public Map<String, Object> status() {
-        return Map.of("configured", !url.isBlank() || !feedsJson.isBlank(), "lastRun", status);
+        return Map.of("configured", !url.isBlank() || !feedsJson.isBlank() || !kstartupKey.isBlank(), "lastRun", status);
     }
 
     @Scheduled(fixedDelayString = "${ACTIVITY_FEED_INTERVAL_MS:21600000}", initialDelay = 60000)
     public void scheduled() {
-        if (!url.isBlank() || !feedsJson.isBlank()) {
+        if (!url.isBlank() || !feedsJson.isBlank() || !kstartupKey.isBlank()) {
             try { sync(); } catch (Exception ignored) { /* visible in status() */ }
         }
     }
@@ -82,12 +86,27 @@ public class ActivityFeedService {
     }
 
     public synchronized Map<String, Object> sync() {
-        List<FeedSpec> feeds = sources();
+        List<FeedSpec> feeds = url.isBlank() && feedsJson.isBlank() ? List.of() : sources();
+        if (feeds.isEmpty() && kstartupKey.isBlank())
+            throw new FieldError("feed", "공고 API 주소 또는 KSTARTUP_API_KEY가 설정되지 않았습니다.", 503);
         int added = 0, updated = 0, merged = 0, skipped = 0, succeeded = 0, failed = 0;
         for (FeedSpec feed : feeds) {
             try {
                 JsonNode response = fetch(feed);
                 Map<String, Object> result = importItems(response);
+                added += (int) result.get("added");
+                updated += (int) result.get("updated");
+                merged += (int) result.get("merged");
+                skipped += (int) result.get("skipped");
+                succeeded++;
+            } catch (Exception ignored) {
+                failed++;
+            }
+        }
+        if (!kstartupKey.isBlank()) {
+            try {
+                JsonNode converted = fetchKStartup();
+                Map<String, Object> result = importItems(converted);
                 added += (int) result.get("added");
                 updated += (int) result.get("updated");
                 merged += (int) result.get("merged");
@@ -105,6 +124,15 @@ public class ActivityFeedService {
         if (succeeded == 0)
             throw new FieldError("feed", "공고 수집에 실패했습니다. 공급 주소·인증·응답 형식을 확인해주세요.", 502);
         return result;
+    }
+
+    /** K-Startup official data.go.kr API (dataset 15125364), authenticated via query serviceKey. */
+    private JsonNode fetchKStartup() throws Exception {
+        String endpoint = "https://apis.data.go.kr/B552735/kisedKstartupService01/getAnnouncementInformation01";
+        String uri = endpoint + "?serviceKey=" + URLEncoder.encode(kstartupKey, StandardCharsets.UTF_8)
+            + "&page=1&perPage=100&returnType=json";
+        JsonNode providerJson = fetch(new FeedSpec(uri, ""));
+        return KStartupActivityAdapter.normalize(providerJson, json);
     }
 
     private JsonNode fetch(FeedSpec feed) throws Exception {
