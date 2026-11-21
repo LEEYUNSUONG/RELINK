@@ -21,6 +21,9 @@ import {
   Users,
   RefreshCw,
   UserRound,
+  KeyRound,
+  Mail,
+  CheckCircle2,
 } from "lucide-react";
 const categories = {
   "도서·문구": ["전공책", "일반도서", "수험서", "필기구", "필통"],
@@ -1356,8 +1359,16 @@ export function SupportFull({ user, login, initial = "NOTICE" }) {
             }
           }}
         >
+          <Field label="문의 유형">
+            <select name="category" defaultValue="" required>
+              <option value="" disabled>문의 유형을 선택해주세요</option>
+              {["오류", "신고", "로그인 문제", "이용 문의", "기능 제안", "기타"].map((name) => (
+                <option value={name} key={name}>{name}</option>
+              ))}
+            </select>
+          </Field>
           <Field label="제목">
-            <input name="title" required maxLength={100} />
+            <input name="title" required maxLength={100} placeholder="문의 내용을 한 줄로 요약해주세요" />
           </Field>
           <Field label="문의 내용">
             <textarea name="content" rows={8} maxLength={4000} required />
@@ -1369,7 +1380,7 @@ export function SupportFull({ user, login, initial = "NOTICE" }) {
           {(inquiries.data || []).map((x) => (
             <details className="support-item" key={x.id}>
               <summary>
-                {x.title}
+                <span className="support-inquiry-title"><span className="support-category">{x.category || "이용 문의"}</span>{x.title}</span>
                 <span className="badge">
                   {x.status === "ANSWERED" ? "답변 완료" : "답변 대기"}
                 </span>
@@ -1583,82 +1594,124 @@ export function SettingsFull({ user, onUser, logout, inquiries }) {
     </>
   );
 }
-export function Recovery({ go }) {
-  const [mode, setMode] = useState("RESET"),
-    [email, setEmail] = useState(""),
-    [msg, setMsg] = useState("");
+export function Recovery({ go, initialMode = "RESET" }) {
+  const [mode, setMode] = useState(initialMode);
+  const [email, setEmail] = useState("");
+  const [msg, setMsg] = useState("");
+  const [msgKind, setMsgKind] = useState("info");
+  const [codeSent, setCodeSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  const changeMode = (value) => {
+    setMode(value);
+    setMsg("");
+    setCodeSent(false);
+  };
+  const sendCode = async () => {
+    const address = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setMsg("가입한 이메일 주소를 올바르게 입력해주세요.");
+      setMsgKind("error");
+      return;
+    }
+    setSending(true);
+    setMsg("");
+    try {
+      const response = await api("/auth/email-code", {
+        method: "POST",
+        body: { email: address, purpose: mode },
+      });
+      setCodeSent(true);
+      setMsgKind("info");
+      setMsg(response.message || "인증번호를 보냈어요. 이메일을 확인해주세요.");
+    } catch (error) {
+      setCodeSent(false);
+      setMsgKind("error");
+      setMsg(error.message || "인증번호 전송에 실패했어요.");
+    } finally {
+      setSending(false);
+    }
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    const data = { ...Object.fromEntries(new FormData(event.currentTarget)), email: email.trim() };
+    if (mode === "RESET" && data.password !== data.passwordConfirm) {
+      setMsgKind("error");
+      setMsg("새 비밀번호와 확인 값이 일치하지 않아요.");
+      return;
+    }
+    setPending(true);
+    setMsg("");
+    try {
+      const result = await api(mode === "RESET" ? "/auth/reset-password" : "/auth/find-id", {
+        method: "POST",
+        body: data,
+      });
+      setMsgKind("success");
+      setMsg(mode === "RESET" ? "비밀번호가 변경됐어요. 새 비밀번호로 로그인해주세요." : "확인된 아이디: " + result.username);
+    } catch (error) {
+      setMsgKind("error");
+      setMsg(error.message || "확인에 실패했어요. 입력한 정보를 확인해주세요.");
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <div className="auth-card">
-      <h1>계정 찾기</h1>
-      <div className="tabs">
-        <button onClick={() => setMode("RESET")}>비밀번호 재설정</button>
-        <button onClick={() => setMode("FIND")}>아이디 찾기</button>
+    <div className="auth-card recovery-card">
+      <div className="recovery-hero">
+        <div className="recovery-hero-icon"><Shield size={25} /></div>
+        <span className="recovery-eyebrow">RELINK 계정 지원</span>
+        <h1>{mode === "RESET" ? "비밀번호 재설정" : "아이디 찾기"}</h1>
+        <p>{mode === "RESET"
+          ? "가입할 때 사용한 이메일로 본인 확인 후 비밀번호를 변경할 수 있어요."
+          : "가입할 때 등록한 이메일로 본인 확인 후 아이디를 안내해 드려요."}</p>
       </div>
-      <Field label="가입 이메일">
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </Field>
-      <button
-        className="outline"
-        onClick={async () => {
-          try {
-            setMsg(
-              (
-                await api("/auth/email-code", {
-                  method: "POST",
-                  body: { email, purpose: mode },
-                })
-              ).message,
-            );
-          } catch (e) {
-            setMsg(e.message);
-          }
-        }}
-      >
-        인증번호 전송
-      </button>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const b = {
-            ...Object.fromEntries(new FormData(e.currentTarget)),
-            email,
-          };
-          try {
-            const d = await api(
-              mode === "RESET" ? "/auth/reset-password" : "/auth/find-id",
-              { method: "POST", body: b },
-            );
-            setMsg(
-              mode === "RESET"
-                ? "비밀번호를 변경했어요. 로그인해주세요."
-                : "아이디: " + d.username,
-            );
-          } catch (e) {
-            setMsg(e.message);
-          }
-        }}
-      >
-        <Field label="인증번호">
-          <input name="code" required />
+      <div className="recovery-modes" role="tablist" aria-label="계정 찾기 유형">
+        <button type="button" role="tab" aria-selected={mode === "FIND"} className={mode === "FIND" ? "selected" : ""} onClick={() => changeMode("FIND")}><UserRound size={16} /> 아이디 찾기</button>
+        <button type="button" role="tab" aria-selected={mode === "RESET"} className={mode === "RESET" ? "selected" : ""} onClick={() => changeMode("RESET")}><KeyRound size={16} /> 비밀번호 재설정</button>
+      </div>
+      <div className="recovery-steps" aria-label="진행 단계">
+        <span><b>1</b> 이메일 인증</span>
+        <span className="recovery-steps-divider" aria-hidden="true">›</span>
+        <span><b>2</b> {mode === "RESET" ? "비밀번호 변경" : "아이디 확인"}</span>
+      </div>
+      <form onSubmit={submit} className="recovery-form">
+        <label className="field" htmlFor="recovery-email">
+          <span>가입 이메일</span>
+          <div className="recovery-input-wrap"><Mail size={17} aria-hidden="true" /><input id="recovery-email" type="email" autoComplete="email" required placeholder="example@email.com"
+            value={email} onChange={(event) => { setEmail(event.target.value); setCodeSent(false); setMsg(""); }} /></div>
+          <small className="recovery-hint">RELINK에 가입할 때 사용한 이메일 주소를 입력해주세요.</small>
+        </label>
+        <button className="outline recovery-send-button" type="button" onClick={sendCode} disabled={sending || pending}>
+          <Mail size={16} /> {sending ? "전송 중…" : codeSent ? "인증번호 다시 보내기" : "인증번호 보내기"}
+        </button>
+        <div className="recovery-section-divider" />
+        <Field label="이메일 인증번호">
+          <input name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} placeholder="이메일로 받은 6자리 인증번호" />
         </Field>
         {mode === "RESET" && (
           <>
             <Field label="새 비밀번호">
-              <input name="password" type="password" required />
+              <input name="password" type="password" autoComplete="new-password" minLength={7} maxLength={13} required placeholder="새 비밀번호를 입력해주세요" />
             </Field>
             <Field label="새 비밀번호 확인">
-              <input name="passwordConfirm" type="password" required />
+              <input name="passwordConfirm" type="password" autoComplete="new-password" minLength={7} maxLength={13} required placeholder="비밀번호를 한 번 더 입력해주세요" />
             </Field>
           </>
         )}
-        <button className="primary full">확인</button>
+        <button className="primary full recovery-confirm" type="submit" disabled={pending || sending}>
+          {pending ? "확인 중…" : mode === "RESET" ? "비밀번호 변경하기" : "아이디 확인하기"}
+        </button>
       </form>
-      <Banner text={msg} />
-      <button onClick={() => go("login")}>로그인으로</button>
+      {msg && (
+        <div className={"recovery-message " + msgKind} role="status">
+          {msgKind === "success" ? <CheckCircle2 size={17} /> : <Shield size={17} />}
+          <span>{msg}</span>
+        </div>
+      )}
+      <button type="button" className="recovery-back" onClick={() => go("login")}><ArrowLeft size={16} /> 로그인 화면으로 돌아가기</button>
+      <p className="recovery-security-note"><Shield size={15} /> 계정 보호를 위해 본인 이메일 인증 후 진행할 수 있어요.</p>
     </div>
   );
 }
@@ -2238,7 +2291,7 @@ export function AdminFull({ refresh }) {
                 }
               }}
             >
-              <h3>{x.title}</h3>
+              <h3><span className="support-category">{x.category || "이용 문의"}</span> {x.title}</h3>
               <p>{x.content}</p>
               <textarea name="answer" required defaultValue={x.answer || ""} />
               <button className="primary">답변 저장</button>
