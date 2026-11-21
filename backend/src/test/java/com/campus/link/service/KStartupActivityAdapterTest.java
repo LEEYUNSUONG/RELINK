@@ -43,7 +43,7 @@ class KStartupActivityAdapterTest {
 
     @Test
     void rejectsUnexpectedApiErrorsInsteadOfTreatingThemAsEmptyData() throws Exception {
-        var raw = json.readTree("""{"errMsg":"SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}""");
+        var raw = json.readTree("{\"errMsg\":\"SERVICE_KEY_IS_NOT_REGISTERED_ERROR\"}");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> KStartupActivityAdapter.normalize(raw, json))
             .isInstanceOf(IllegalArgumentException.class);
     }
