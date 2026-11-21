@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class PublicApplicationPreviewService {
     private static final int MAX_PAGE_BYTES = 2_000_000;
+    private static final int MAX_POSTER_BYTES = 6_000_000;
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final Pattern FORM_PATH =
         Pattern.compile("^/forms/d/e/[A-Za-z0-9_-]+/viewform/?$");
@@ -73,6 +74,59 @@ public class PublicApplicationPreviewService {
             Boolean.TRUE.equals(result.get("available")) ? CACHE_TTL : Duration.ofMinutes(20))));
         return result;
     }
+
+    /**
+     * Proxies only public form poster images through our own origin.
+     * A browser may be unable to hotlink the image directly from Google Forms.
+     */
+    public Poster poster(long opportunityId) {
+        Map<String, Object> info = preview(opportunityId);
+        if (!(info.get("posterUrl") instanceof String candidate)
+            || candidate.length() > 2048 || !isPublicFormImage(candidate)) return null;
+        try {
+            URI image = URI.create(candidate);
+            for (int hop = 0; hop < 3; hop++) {
+                if (!allowedPosterTarget(image)) return null;
+                HttpRequest request = HttpRequest.newBuilder(image)
+                    .timeout(Duration.ofSeconds(12))
+                    .header("Accept", "image/jpeg,image/png,image/webp,image/gif")
+                    .GET().build();
+                HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                try (InputStream input = response.body()) {
+                    int status = response.statusCode();
+                    if (status == 301 || status == 302 || status == 303
+                        || status == 307 || status == 308) {
+                        String location = response.headers().firstValue("Location").orElse("");
+                        if (location.isBlank()) return null;
+                        image = image.resolve(location);
+                        continue;
+                    }
+                    if (status != 200) return null;
+                    String type = response.headers().firstValue("Content-Type")
+                        .orElse("").split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+                    if (!List.of("image/jpeg", "image/png", "image/webp", "image/gif").contains(type))
+                        return null;
+                    byte[] bytes = input.readNBytes(MAX_POSTER_BYTES + 1);
+                    if (bytes.length == 0 || bytes.length > MAX_POSTER_BYTES) return null;
+                    return new Poster(bytes, type);
+                }
+            }
+        } catch (Exception ignored) {
+            // The frontend displays a helpful placeholder when a public image is unavailable.
+        }
+        return null;
+    }
+
+    private static boolean allowedPosterTarget(URI uri) {
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+            || uri.getUserInfo() != null || uri.getPort() != -1
+            || uri.getHost() == null || uri.toString().length() > 2048) return false;
+        String host = uri.getHost().toLowerCase(java.util.Locale.ROOT);
+        return ("docs.google.com".equals(host) && uri.getPath().startsWith("/forms-images-rt/"))
+            || (host.matches("lh[3-6]\\.googleusercontent\\.com") && uri.getPath().startsWith("/"));
+    }
+
+    public record Poster(byte[] bytes, String mediaType) {}
 
     static URI validFormUrl(String candidate) {
         if (candidate == null || candidate.length() > 1500) return null;
