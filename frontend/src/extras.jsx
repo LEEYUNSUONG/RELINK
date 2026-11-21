@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Heart,
   ShoppingCart,
+  ShoppingBag,
   Bookmark,
   ArrowLeft,
   ChevronLeft,
@@ -250,7 +251,14 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
     [sort, setSort] = useState("recent"),
     [message, setMessage] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
-  useEffect(() => setPhotoIndex(0), [selected]);
+  const [buyOpen, setBuyOpen] = useState(false);
+  useEffect(() => { setPhotoIndex(0); setBuyOpen(false); }, [selected]);
+  useEffect(() => {
+    if (!buyOpen) return;
+    const onEscape = (event) => { if (event.key === "Escape") setBuyOpen(false); };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [buyOpen]);
   const detail = useLoad(selected ? "/products/" + selected : null, [items]),
     saves = useSaves(user);
   const p = detail.data?.product;
@@ -451,13 +459,23 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                         {saves.has("CART", p.id) ? "담음" : "장바구니"}
                       </button>
                       <button
-                        className="primary"
+                        className="outline"
+                        type="button"
                         onClick={() =>
                           user ? safe(() => chat("PRODUCT", p.id)) : login()
                         }
                       >
                         <MessageCircle size={17} />
                         채팅하기
+                      </button>
+                      <button
+                        type="button"
+                        className="primary market-buy-button"
+                        disabled={p.status !== "SELLING"}
+                        onClick={() => user ? setBuyOpen(true) : login()}
+                      >
+                        <ShoppingBag size={18} />
+                        {p.status === "SOLD" ? "판매 완료" : p.status === "RESERVED" ? "예약 중" : "구매하기"}
                       </button>
                     </>
                   )}
@@ -499,6 +517,52 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                 )}
               </div>
             </div>
+            {buyOpen && user && user.id !== p.sellerId && p.status === "SELLING" && (
+              <div className="market-purchase-overlay" onClick={() => setBuyOpen(false)}>
+                <section
+                  className="market-purchase-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="market-purchase-title"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button type="button" className="market-purchase-close" aria-label="구매 안내 닫기" onClick={() => setBuyOpen(false)}>
+                    <X size={20} />
+                  </button>
+                  <div className="market-purchase-icon"><ShoppingBag size={24} /></div>
+                  <h2 id="market-purchase-title">구매하기</h2>
+                  <p className="market-purchase-intro">구매 전 상품 정보를 확인하고 판매자와 거래 방법을 협의해 주세요.</p>
+                  <div className="market-purchase-summary">
+                    {photos.length > 0 ? (
+                      <img src={photos[0]} alt="" />
+                    ) : <div className="market-purchase-placeholder"><ShoppingCart size={25} /></div>}
+                    <div>
+                      <strong>{p.title}</strong>
+                      <b>{p.price.toLocaleString()}원</b>
+                      <span>{[p.shipping && "택배", p.directTrade && "직거래"].filter(Boolean).join(" · ") || "판매자와 거래 방법 협의"}</span>
+                    </div>
+                  </div>
+                  <div className="market-purchase-notice">
+                    <Shield size={17} />
+                    <p>현재 RELINK에는 온라인 결제 기능이 없어요. 이 버튼은 결제나 구매 확정을 진행하지 않으며, 판매자와 채팅을 시작합니다.</p>
+                  </div>
+                  <div className="market-purchase-actions">
+                    <button type="button" className="outline" onClick={() => setBuyOpen(false)}>취소</button>
+                    <button
+                      type="button"
+                      className="primary"
+                      autoFocus
+                      onClick={() => safe(async () => {
+                        setBuyOpen(false);
+                        await chat("PRODUCT", p.id);
+                      })}
+                    >
+                      <MessageCircle size={17} /> 판매자와 구매 상담하기
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
             {user?.id === p.buyerId && p.status === "SOLD" && (
               <form
                 className="panel"
