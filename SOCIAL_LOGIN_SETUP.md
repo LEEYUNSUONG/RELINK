@@ -63,4 +63,10 @@ $env:KAKAO_REST_API_KEY=Read-Host "Kakao REST API 키"
 6. 인증 중 취소·state 불일치·만료된 인증의 경우 로그인/가입이 되지 않아야 합니다.
 7. 실제 DB에서는 `users` 테이블에 `social_provider`, `social_id`, `terms_accepted_at`, `privacy_accepted_at` 열이 추가됩니다. 기존 회원/상품 데이터는 유지됩니다.
 
+## 4. 소셜 로그인 중 500 오류 (기존 MySQL 테이블)
+
+카카오/구글 인증 후 콜백에서 HTTP 500이 뜨고 `.local/web.log`에 `Unknown column 'u1_0.user_id'` 또는 `there can be only one auto column`이 있다면, API 키 문제가 아니라 오래된 `users.id` 기본키와 현재 코드의 `users.user_id`가 맞지 않는 문제입니다.
+
+기존 회원 정보를 백업하고 [MySQL 마이그레이션](database/migrations/20261121_users_id_to_user_id.sql)을 한 번 실행한 뒤 서버를 재시작하세요. 이미 `user_id`가 있는 DB에서는 스크립트가 재변경을 시도하지 않습니다. 로그의 원인이 다르다면 이 SQL을 무조건 실행하지 말고 예외 원인을 먼저 확인하세요.
+
 **주의:** 이 약관/수집 안내문은 교내 프로젝트용 초안입니다. 외부 서비스로 공개하기 전에 팀의 실제 운영 정책과 개인정보 처리 목적·보유 기간에 맞춰 검토하고 확정해야 합니다.
