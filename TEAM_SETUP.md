@@ -19,6 +19,16 @@ GRANT ALL PRIVILEGES ON relink.* TO 'relink_app'@'localhost';
 
 이미 계정이 존재하면 `CREATE USER IF NOT EXISTS`는 기존 비밀번호를 바꾸지 않습니다. 이 경우 기존 비밀번호를 사용하거나 관리자에게 확인하세요.
 
+## 2-1. 기존 MySQL 회원 테이블 업그레이드 (카카오/구글 로그인 500 오류)
+
+과거 버전에서 만든 `relink.users` 테이블의 기본키가 `id`인데, 현재 Java `User` 엔티티는 `user_id`를 사용합니다. 이 경우 `Unknown column 'u1_0.user_id'`가 발생할 수 있습니다. Hibernate의 `ddl-auto=update`는 기존 기본키 이름을 자동으로 변경하지 못하며, 두 번째 `AUTO_INCREMENT` 열을 추가하려다 실패합니다.
+
+1. **수정 전에 MySQL Workbench의 Server → Data Export에서 `relink` 데이터베이스를 백업**합니다.
+2. Workbench에서 [기존 회원 기본키 마이그레이션 SQL](database/migrations/20261121_users_id_to_user_id.sql)을 열고 실행합니다. 이 스크립트는 `id`만 있을 때 `user_id`로 열 이름을 변경하며, 이미 `user_id`가 있으면 건너뜁니다. 기존 회원 행을 삭제하지 않습니다.
+3. 결과의 `user_id`가 기본키(`PRI`), 자동 증가(`auto_increment`)인지 확인하고 RELINK 서버를 다시 시작합니다.
+
+**기존 PC에서 이미 수동으로 `id`를 `user_id`로 바꾸었다면 다시 변경할 필요가 없습니다.** 새로 생성한 DB에는 현재 JPA 엔티티가 처음부터 `user_id`를 생성합니다. 두 열이 동시에 있다면 데이터 무결성 확인이 필요하므로 임의로 삭제하지 마세요.
+
 ## 3. 실행
 
 1. 압축을 풀고 `relink` 폴더 안의 `START-WINDOWS.bat`을 실행합니다.
