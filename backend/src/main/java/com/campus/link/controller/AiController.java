@@ -32,6 +32,8 @@ import java.util.Map;
   try{
    form.add("categories",new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(product?com.campus.link.service.MarketCatalog.labels():codes.categoryLabels()));
    form.add("colors",new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(codes.colorLabels()));
+   // Model-name candidates are advisory and are enabled only for marketplace products.
+   if(product)form.add("recommend_models","true");
    return client.post().uri("/classify").contentType(MediaType.MULTIPART_FORM_DATA).body(form).retrieve().body(Map.class);
   }catch(Exception e){throw new ApiErrors.FieldError("imageUrl","AI 자동 입력에 실패했습니다. 다시 분석하거나 분류와 색상을 직접 선택해주세요.",503);}
  }
