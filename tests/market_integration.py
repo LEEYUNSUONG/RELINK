@@ -52,4 +52,9 @@ legacy={k:v for k,v in b.items() if k in ['title','category','price','conditionT
 legacy['imageUrl']=photos[0]
 r=s.post(base+'/products',json=legacy);ok(r.status_code==200,'legacy product payload supported')
 ok(r.json()['imageUrls']==[photos[0]],'legacy image retained')
+completed=s.post(base+f'/products/{pid}/complete',json={})
+ok(completed.status_code==200 and completed.json()['status']=='SOLD' and completed.json().get('buyerId') is None,
+   'seller can mark sold without assigning a buyer')
+ok(other.post(base+f'/products/{pid}/reviews',json={'rating':5,'content':'test'}).status_code==403,
+   'unspecified buyer cannot submit a verified transaction review')
 print(f'PASS: {checks} market shipping/image/permission checks')
