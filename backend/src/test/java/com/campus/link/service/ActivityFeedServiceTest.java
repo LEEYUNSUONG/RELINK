@@ -83,4 +83,24 @@ class ActivityFeedServiceTest {
         assertThat(storedOpportunities).hasSize(1);
         assertThat(storedSources).hasSize(2);
     }
+    @Test
+    void keepsApplicationPeriodAndProviderDetailsAcrossRepeatedSync() throws Exception {
+        String payload = """
+            {"items":[{
+              "sourceId":"kstartup:179411","country":"KR",
+              "title":"AI 활용 콘텐츠 아이디어 캠프","type":"대외활동",
+              "summary":"참가자를 모집합니다",
+              "startDate":"2027-11-10","deadline":"2027-11-23",
+              "sourceUrl":"https://provider.example/announcement",
+              "applicationUrl":"https://forms.example/apply",
+              "detailsJson":"[{\\\"label\\\":\\\"지원 내용\\\",\\\"text\\\":\\\"무료 교육\\\"}]"
+            }]}
+            """;
+        service.importItems(json.readTree(payload));
+        service.importItems(json.readTree(payload));
+        var stored = storedOpportunities.get(0);
+        assertThat(stored.getStartDate()).isEqualTo(java.time.LocalDate.of(2027, 11, 10));
+        assertThat(stored.getApplicationUrl()).isEqualTo("https://forms.example/apply");
+        assertThat(stored.getDetailsJson()).contains("무료 교육");
+    }
 }
