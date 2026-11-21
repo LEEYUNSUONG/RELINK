@@ -135,6 +135,8 @@ SMTP 사업자의 실제 설정을 사용하세요. 테스트에서는 외부로
 
 실행할 때 `START-WINDOWS.bat`이 비밀번호를 요청합니다. 수동 실행 시 같은 PowerShell 창에서 `$env:RELINK_DB_PASSWORD = Read-Host "relink_app MySQL password"`를 실행한 뒤 `java -jar release/relink.jar`를 실행하세요.
 
+기존 MySQL DB의 `users` 기본키가 `id`인 경우 카카오/구글 로그인에서 500 오류가 날 수 있습니다. [기존 DB 업그레이드 안내](TEAM_SETUP.md#2-1-기존-mysql-회원-테이블-업그레이드-카카오구글-로그인-500-오류)와 [데이터 보존 SQL](database/migrations/20261121_users_id_to_user_id.sql)을 참고하세요. 이미 `user_id`로 변경한 DB에는 추가 조치가 필요하지 않습니다.
+
 기존 H2 데이터는 MySQL로 자동 이전되지 않습니다. 개발용 `ddl-auto=update` 설정이므로 운영 DB에 적용하기 전에 팀의 ERD와 스키마를 확인하세요.
 
 ## 개발·Eclipse
