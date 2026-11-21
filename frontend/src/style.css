@@ -2361,3 +2361,22 @@ button.product {
 @media (max-width: 700px) {
   .market-model-suggestions { margin-left: 0; padding: 13px; }
 }
+
+/* Model numbers are exact identifiers, unlike photo similarity ranks. */
+.market-model-check {
+  margin: -7px 0 24px 160px; padding: 16px 18px;
+  border: 1px solid #dfe9ef; border-radius: 12px; background: #f9fbfc;
+  display: grid; gap: 11px;
+}
+.market-model-check > div:first-child { display: grid; gap: 4px; }
+.market-model-check b { font-size: 13px; color: #234a60; }
+.market-model-check small { line-height: 1.6; }
+.market-model-number-row { display: flex; gap: 9px; flex-wrap: wrap; }
+.market-model-number-row input { flex: 1 1 140px; min-width: 120px; }
+.market-model-number-row button { flex: 0 1 auto; }
+.market-model-detected { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; color: #237958; font-size: 12px; }
+.market-model-confirmed { color: #237958; font-weight: 600; }
+.market-complete-action { margin-top: 18px; padding: 16px; background: #f2f9f5; border: 1px solid #daebdf; border-radius: 10px; display: grid; justify-items: start; gap: 10px; }
+.market-complete-action p { margin: 0; font-size: 12px; }
+.market-complete-action small { line-height: 1.5; }
+@media (max-width: 700px) { .market-model-check { margin-left: 0; padding: 13px; } }
