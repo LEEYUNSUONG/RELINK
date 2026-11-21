@@ -36,6 +36,10 @@ function input(selector,value){const el=w.document.querySelector(selector);ok(el
  await click('1순위 후보 · 삼성 갤럭시 버즈2 프로');
  ok(w.document.querySelector('[name=title]').value==='삼성 갤럭시 버즈2 프로 보라색','confirmed model updates the title');
  ok(w.document.querySelector('[aria-pressed=true]')?.textContent.includes('삼성 갤럭시 버즈2 프로'),'chosen model visibly selected');
+ input('[aria-label="제품 모델 번호"]','A3053');await delay();
+ ok(w.document.body.textContent.includes('애플 에어팟 4'),'known AirPods model code appears');
+ await click('확인한 모델로 제목 설정');
+ ok(w.document.querySelector('[name=title]').value==='애플 에어팟 4 보라색','verified model number can update title');
  const toggle=w.document.querySelector('[role=switch]');toggle.click();await delay();const calls=aiCalls;
  await click('사진 추가 테스트');ok(aiCalls===calls,'AI off suppresses classification');
  const ship=[...w.document.querySelectorAll('label')].find(x=>x.textContent.trim()==='택배').querySelector('input');ship.click();await delay();
