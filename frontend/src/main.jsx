@@ -28,6 +28,8 @@ import {
 import "./style.css";
 import { api, resetCsrf } from "./client";
 import { SocialEntry, SocialConsent, TermsConsent, TermsPreview } from "./SocialAuth";
+import EditablePicker from "./EditablePicker";
+import UniversityPicker from "./UniversityPicker";
 import {
   Photo,
   SearchFull,
@@ -90,12 +92,24 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [writeOpen, setWriteOpen] = useState(false);
+  const [writeTarget, setWriteTarget] = useState(null);
+  const writeMenuRef = useRef(null);
+  useEffect(() => {
+    const outside = (event) => { if (!writeMenuRef.current?.contains(event.target)) setWriteOpen(false); };
+    const escape = (event) => { if (event.key === "Escape") setWriteOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, []);
   const go = (p) => {
     setError("");
     setRouteId(null);
     setTeamActivity(null);
     setDetail(null);
     setPage(p);
+    setWriteOpen(false);
+    setWriteTarget(null);
     window.scrollTo(0, 0);
   };
   const refresh = () => setVersion((v) => v + 1);
@@ -164,6 +178,13 @@ function App() {
       setSupportTab("HISTORY");
       go("support");
     } else visit(parts[1], id);
+  };
+  const compose = (target) => {
+    setWriteOpen(false);
+    if (!user) { go("login"); return; }
+    if (target === "LOST" || target === "FOUND") { setType(target); go("register"); return; }
+    go(target);
+    setWriteTarget(target);
   };
   const protect = (p, t) => {
     if (!user) {
@@ -239,19 +260,24 @@ function App() {
               </button>
               {user ? (
                 <button onClick={() => go("profile")}>
-                  <span className="avatar">{user.name?.slice(0, 1)}</span>
+                  <span className="avatar header-avatar">{user.profileImage ? <img src={user.profileImage} alt="내 프로필 사진" /> : user.name?.slice(0, 1)}</span>
                   {user.name}
                 </button>
               ) : (
                 <button onClick={() => go("login")}>로그인</button>
               )}
-              <button
-                className="primary small"
-                onClick={() => protect("register", "LOST")}
-              >
-                <Plus size={16} />
-                글쓰기
-              </button>
+              <div className="header-write" ref={writeMenuRef}>
+                <button type="button" className="primary small" aria-expanded={writeOpen} aria-haspopup="menu"
+                  onClick={() => user ? setWriteOpen((open) => !open) : go("login")}>
+                  <Plus size={16} /> 글쓰기 <ChevronRight size={14} className={writeOpen ? "write-chevron open" : "write-chevron"} />
+                </button>
+                {writeOpen && <div className="header-write-list" role="menu" aria-label="글쓰기 유형 선택">
+                  <button type="button" role="menuitem" onClick={() => compose("LOST")}>분실물 신고</button>
+                  <button type="button" role="menuitem" onClick={() => compose("FOUND")}>습득물 등록</button>
+                  <button type="button" role="menuitem" onClick={() => compose("market")}>중고거래 상품 등록</button>
+                  <button type="button" role="menuitem" onClick={() => compose("teams")}>팀 모집 글쓰기</button>
+                </div>}
+              </div>
             </div>
           </>
         )}
@@ -529,7 +555,8 @@ function App() {
             )}
             {page === "market" && (
               <MarketFull
-                key={routeId || "market"}
+                key={(routeId || "market") + ":" + (writeTarget === "market" ? "compose" : "list")}
+                 startCreate={writeTarget === "market"}
                 initialId={routeId}
                 items={data.products}
                 user={user}
@@ -550,7 +577,8 @@ function App() {
             )}
             {page === "teams" && (
               <TeamsFull
-                key={(teamActivity?.id || "") + ":" + (routeId || "")}
+                key={(teamActivity?.id || "") + ":" + (routeId || "") + ":" + (writeTarget === "teams" ? "compose" : "list")}
+                 startCreate={writeTarget === "teams"}
                 initialId={routeId}
                 activity={teamActivity}
                 items={data.teams}
@@ -1096,8 +1124,8 @@ function Register({ type, onDone, cancel }) {
     [message, setMessage] = useState("");
   const subsOf = (c) => codes.categories.find((x) => x.name === c)?.subs || [];
   useEffect(() => {
-    // Codes may arrive after the first render; keep the selection valid.
-    if (!codes.categories.some((c) => c.name === category)) {
+    // Keep custom text entered by the user even when the reference catalog loads.
+    if (!category && firstCat) {
       setCategory(firstCat);
       setSubcategory(codes.categories[0]?.subs[0] || "");
     }
@@ -1306,35 +1334,21 @@ function Register({ type, onDone, cancel }) {
             </Field>
             <div className="two">
               <Field label="분류 *" error={errors.category}>
-                <select
-                  value={category}
-                  onChange={(e) => {
-                    manualCategory.current++;
-                    setCategory(e.target.value);
-                    setSubcategory(subsOf(e.target.value)[0] || "");
-                  }}
-                >
-                  {codes.categories.map((c) => (
-                    <option key={c.name}>{c.name}</option>
-                  ))}
-                </select>
+                <EditablePicker label="분류" value={category} required maxLength={100}
+                  options={codes.categories.map((c) => c.name)} placeholder="분류를 입력하거나 선택"
+                  onChange={(value) => { manualCategory.current++; setCategory(value); setSubcategory(""); }} />
               </Field>
               <Field label="상세 분류">
-                <select value={subcategory} onChange={(e) => { manualCategory.current++; setSubcategory(e.target.value); }}>
-                  {subsOf(category).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                <EditablePicker label="상세 분류" value={subcategory} maxLength={100}
+                  options={subsOf(category)} placeholder="상세 분류를 입력하거나 선택"
+                  onChange={(value) => { manualCategory.current++; setSubcategory(value); }} />
               </Field>
             </div>
             <div className="two">
               <Field label="색상 *" error={errors.color}>
-                <select value={color} onChange={(e) => { manualColor.current++; setColor(e.target.value); }}>
-                  <option value="">선택해주세요</option>
-                  {codes.colors.map((c) => (
-                    <option key={c.name}>{c.name}</option>
-                  ))}
-                </select>
+                <EditablePicker label="색상" value={color} required maxLength={50}
+                  options={codes.colors.map((c) => c.name)} placeholder="색상을 입력하거나 선택"
+                  onChange={(value) => { manualColor.current++; setColor(value); }} />
               </Field>
               <Field label={(type === "LOST" ? "분실 날짜" : "습득 날짜") + " *"} error={errors.itemDate}>
                 <input type="date" name="itemDate" max={new Date().toLocaleDateString("sv-SE")} />
@@ -1693,31 +1707,42 @@ function Product({ p, open }) {
     </button>
   );
 }
+function departmentInterestChoices(department) {
+  const text = department.trim();
+  if (!text) return [];
+  const groups = [
+    [/컴소|컴퓨터|소프트웨어|정보통신|정보보안|인공지능|데이터|전산|게임|IT|코딩/i, ["웹·앱", "프론트엔드", "백엔드", "AI", "게임 개발", "보안", "데이터 분석"]],
+    [/항공|관광|호텔|승무원|항공서비스/i, ["항공서비스", "관광", "호텔", "여행", "외국어", "고객서비스"]],
+    [/간호|간호학|보건|응급|물리치료|작업치료|치위생|임상병리|방사선|의료/i, ["보건의료", "간호", "환자 케어", "건강", "재활", "의료 봉사"]],
+    [/사회복지|복지|유아|아동|교육|특수교육|심리|상담/i, ["교육", "아동·청소년", "사회복지", "상담", "심리", "봉사"]],
+    [/건축|토목|실내건축|도시|조경/i, ["건축설계", "실내디자인", "도시계획", "친환경 건축", "CAD", "건설"]],
+    [/전기|전자|기계|자동차|반도체|로봇|메카트로닉스/i, ["회로·전자", "반도체", "로봇", "자동화", "설계", "제작"]],
+    [/경영|경제|회계|세무|금융|무역|유통|물류/i, ["경영", "마케팅", "회계", "금융", "창업", "무역·물류"]],
+    [/디자인|미술|시각|산업디자인|패션|의류/i, ["디자인", "일러스트", "패션", "브랜딩", "UX/UI", "콘텐츠"]],
+    [/영상|방송|미디어|콘텐츠|광고|사진|애니|웹툰/i, ["영상 제작", "콘텐츠 제작", "사진", "편집", "광고", "애니메이션"]],
+    [/뷰티|미용|헤어|메이크업|화장품|피부/i, ["헤어", "메이크업", "피부관리", "화장품", "뷰티 창업"]],
+    [/식품|조리|요리|외식|제과|제빵|영양/i, ["조리", "제과제빵", "푸드스타일링", "식품개발", "영양", "외식 창업"]],
+    [/체육|스포츠|운동|재활스포츠/i, ["스포츠", "운동 지도", "헬스", "체육교육", "스포츠 마케팅"]],
+    [/법|행정|경찰|소방|안전|군사/i, ["법률", "공공행정", "경찰", "안전", "정책", "공공기관"]],
+    [/음악|실용음악|연극|무용|공연/i, ["음악", "공연", "작곡", "무대", "예술기획"]],
+    [/외국어|영어|일본어|중국어|통번역|국문|문예|문학/i, ["언어", "통번역", "글쓰기", "문화교류", "교육"]],
+    [/농업|농생명|원예|동물|반려|수의|환경|생명/i, ["생명과학", "환경", "반려동물", "농업", "연구", "지속가능성"]],
+  ];
+  const group = groups.find(([pattern]) => pattern.test(text));
+  if (group) return group[1];
+  const major = text.replace(/(학과|학부|전공|과)$/u, "").trim();
+  return [major + " 실습", major + " 관련 공모전", major + " 취업·진로", "대외활동"];
+}
 function Profile({ user, setUser, logout, settings, items, open }) {
   const [profileImage, setProfileImage] = useState(user.profileImage || "");
+  const [university, setUniversity] = useState(user.university || "");
   const [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [department, setDepartment] = useState(user.department || ""),
     [interests, setInterests] = useState(
       (user.interests || "").split(",").filter(Boolean),
     );
-  const choices = /항공|관광|호텔|서비스/.test(department)
-    ? ["항공서비스", "관광", "호텔서비스", "외국어", "고객서비스"]
-    : /컴퓨터|소프트웨어|IT|정보|인공지능/.test(department)
-      ? ["IT", "프론트엔드", "백엔드", "AI", "데이터", "보안"]
-      : /간호|보건|의료|물리치료/.test(department)
-        ? ["보건", "의료", "간호", "건강", "봉사"]
-        : /디자인|미술|애니|영상/.test(department)
-          ? ["디자인", "영상", "일러스트", "사진", "콘텐츠"]
-          : /경영|경제|회계|유통/.test(department)
-            ? ["마케팅", "회계", "금융", "창업", "서비스기획"]
-            : /뷰티|미용|화장/.test(department)
-              ? ["메이크업", "헤어", "뷰티", "화장품", "콘텐츠"]
-              : /유아|교육|복지/.test(department)
-                ? ["교육", "아동", "복지", "봉사", "문화"]
-                : /기계|전기|전자|건축/.test(department)
-                  ? ["공학", "설계", "제작", "에너지", "로봇"]
-                  : ["기획", "디자인", "마케팅", "콘텐츠", "봉사", "창업"];
+  const choices = departmentInterestChoices(department);
   return (
     <>
       <Title
@@ -1769,12 +1794,8 @@ function Profile({ user, setUser, logout, settings, items, open }) {
             <input name="name" defaultValue={user.name} maxLength={50} />
           </Field>
           <Field label="대학교 (선택)" error={errors.university}>
-            <input
-              name="university"
-              defaultValue={user.university || ""}
-              placeholder="예: 연성대학교"
-              maxLength={100}
-            />
+            <UniversityPicker value={university} onChange={setUniversity} />
+            <small className="caption">학교명 일부를 입력한 뒤 실제 학교를 목록에서 선택해주세요.</small>
           </Field>
           <Field label="학과 (선택)" error={errors.department}>
             <input
