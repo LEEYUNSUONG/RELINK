@@ -786,6 +786,7 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
           </button>
           <section className="panel activity-detail">
             <span className="badge purple">{detail.type}</span>
+            {detail.sourceKey?.startsWith("kstartup:") && <span className="activity-provider">K-Startup · 공공데이터포털</span>}
             <h1>{detail.title}</h1>
             {detail.imageUrl && (
               <img
@@ -915,6 +916,7 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
                   </div>
                 )}
                 <span className="badge purple">{i.type}</span>
+                {i.sourceKey?.startsWith("kstartup:") && <span className="activity-provider">K-Startup · 공공데이터포털</span>}
                 <h3>{i.title}</h3>
                 <span className="activity-card-eyebrow">핵심 내용</span>
                 <p className="activity-card-summary">{summarizeActivityContent(i.summary)}</p>
