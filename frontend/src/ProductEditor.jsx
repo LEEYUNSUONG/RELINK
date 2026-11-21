@@ -160,10 +160,10 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
         <div className="market-category-editors">
           <label><span>대분류</span><EditablePicker label="상품 대분류" value={top} required maxLength={45}
             options={Object.keys(catalog)} placeholder="직접 입력하거나 목록에서 선택"
-            onChange={(value) => { manual.current++; setTop(value); setSub(""); }}/></label>
+            onChange={(value) => { manual.current++; setSelectedModel(""); setTop(value); setSub(""); }}/></label>
           <label><span>상세 분류</span><EditablePicker label="상품 상세 분류" value={sub} required maxLength={45}
             options={catalog[top] || []} placeholder="예: 청바지, 후드티"
-            onChange={(value) => { manual.current++; setSub(value); }}/></label>
+            onChange={(value) => { manual.current++; setSelectedModel(""); setSub(value); }}/></label>
         </div>
       </div>
       <div className="market-form-row"><b>가격 (원) *</b><input name="price" aria-label="가격 (원)" type="text" inputMode="numeric" pattern="[0-9,]*" autoComplete="off" maxLength={15} value={price} onChange={e => setPrice(formatWon(e.target.value))} required placeholder="0"/></div>
