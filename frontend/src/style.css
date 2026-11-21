@@ -2779,3 +2779,30 @@ button.product {
   .activity-fact-grid { grid-template-columns: 1fr; }
   .activity-detail .button-row a, .activity-detail .button-row button { flex: 1 1 100%; justify-content: center; }
 }
+
+.activity-registration-intro {
+  margin: 15px 0 3px;
+  border: 1px solid #d5e4f3;
+  border-radius: 11px;
+  background: #f4f8ff;
+  padding: 18px 21px;
+}
+.activity-registration-intro > span {
+  display: inline-block;
+  color: #32669a;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.activity-registration-intro p {
+  margin: 0;
+  color: #365367;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.activity-preview-loading {
+  margin: 12px 0;
+  color: #607b8e;
+  font-size: 13px;
+}
