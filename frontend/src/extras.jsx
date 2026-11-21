@@ -731,6 +731,23 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
 function ProductForm(props) {
   return <ProductEditor {...props} Photo={Photo} fallbackCategories={categories}/>;
 }
+function summarizeActivityContent(value, maxChars = 165) {
+  const plain = String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return "자세한 모집 내용은 공식 공고에서 확인해 주세요.";
+  const sentences = (plain.match(/[^.!?。]+[.!?。]?/g) || [plain])
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const selected = sentences.slice(0, 3).join(" ");
+  if (selected.length <= maxChars) return selected;
+  const clipped = selected.slice(0, maxChars);
+  const lastSpace = clipped.lastIndexOf(" ");
+  return (lastSpace > maxChars * 0.7 ? clipped.slice(0, lastSpace) : clipped).trimEnd() + "…";
+}
+
 export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
   const [detail, setDetail] = useState(
       items.find((x) => x.id === initialId) || null,
@@ -791,7 +808,13 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
               <dt>지역</dt>
               <dd>{detail.region}</dd>
             </dl>
-            <p className="description">{detail.summary}</p>
+            <div className="activity-summary-panel">
+              <span className="activity-summary-eyebrow">핵심 요약</span>
+              <p>{summarizeActivityContent(detail.summary, 280)}</p>
+              <small>공고 내용을 간추린 미리보기예요. 지원 자격·일정은 공식 안내에서 확인해 주세요.</small>
+            </div>
+            <h2 className="activity-detail-heading">공고 상세 내용</h2>
+            <p className="description activity-full-description">{detail.summary}</p>
             <div className="button-row">
               <button
                 className="outline"
@@ -893,8 +916,12 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
                 )}
                 <span className="badge purple">{i.type}</span>
                 <h3>{i.title}</h3>
-                <p>{i.summary.slice(0, 100)}</p>
-                <small>{i.deadline} 마감</small>
+                <span className="activity-card-eyebrow">핵심 내용</span>
+                <p className="activity-card-summary">{summarizeActivityContent(i.summary)}</p>
+                <div className="activity-card-footer">
+                  <span>{i.host || "주최기관 확인 필요"}</span>
+                  <small>{i.deadline ? i.deadline + " 마감" : "마감일 확인"}</small>
+                </div>
                 {recommended && (
                   <p className="caption">
                     {i.reason} · {Number(i.matchScore).toFixed(3)}
