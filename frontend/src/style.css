@@ -2809,7 +2809,7 @@ button.product {
 
 
 /* Opportunity detail: poster, factual overview, team listings and administrator inquiries. */
-.activity-detail { max-width: 1280px; }
+.activity-detail { max-width: none; width: 100%; }
 .activity-detail-deadline {
   margin-left: auto;
   color: #176d58;
