@@ -35,6 +35,24 @@ public final class KStartupActivityAdapter {
             if (cleaned.isBlank()) cleaned = title;
             if (cleaned.length() > 3000) cleaned = cleaned.substring(0, 2999) + "…";
             String type = kind(title, category);
+            LocalDate start = date(field(record, "pbanc_rcpt_bgng_dt"));
+            String applicationUrl = secureUrl(field(record, "biz_aply_url"));
+            String posterUrl = secureUrl(firstNonblank(
+                field(record, "image_url"), field(record, "img_url"),
+                field(record, "poster_url"), field(record, "thumb_url")));
+            ArrayNode details = mapper.createArrayNode();
+            addDetail(details, "사업 안내", field(record, "biz_intrd_info"), cleaned);
+            addDetail(details, "지원 내용", field(record, "supt_ctnt"), cleaned);
+            addDetail(details, "모집 대상 · 자격", target, cleaned);
+            addDetail(details, "신청 제외 대상", field(record, "aply_excl_trgt_ctnt"), cleaned);
+            addDetail(details, "우대 사항", field(record, "prfn_matr"), cleaned);
+            addDetail(details, "온라인 접수 방법", field(record, "aply_mthd_onli_rcpt_istc"), cleaned);
+            addDetail(details, "이메일 접수 방법", field(record, "aply_mthd_eml_rcpt_istc"), cleaned);
+            addDetail(details, "방문 접수 방법", field(record, "aply_mthd_vst_rcpt_istc"), cleaned);
+            addDetail(details, "우편 접수 방법", field(record, "aply_mthd_pssr_rcpt_istc"), cleaned);
+            addDetail(details, "팩스 접수 방법", field(record, "aply_mthd_fax_rcpt_istc"), cleaned);
+            addDetail(details, "기타 신청 안내", field(record, "aply_mthd_etc_istc"), cleaned);
+            addDetail(details, "문의처", field(record, "prch_cnpl_no"), cleaned);
 
             ObjectNode item = items.addObject();
             item.put("sourceId", "kstartup:" + id);
@@ -44,6 +62,10 @@ public final class KStartupActivityAdapter {
             item.put("summary", cleaned);
             item.put("sourceUrl", url);
             item.put("deadline", deadline.toString());
+            if (start != null) item.put("startDate", start.toString());
+            if (!applicationUrl.isBlank()) item.put("applicationUrl", applicationUrl);
+            if (!posterUrl.isBlank()) item.put("imageUrl", posterUrl);
+            if (!details.isEmpty()) item.put("detailsJson", details.toString());
             item.put("host", clip(host));
             item.put("target", clip(cleanText(target)));
             item.put("region", clip(field(record, "supt_regin")));
@@ -55,6 +77,20 @@ public final class KStartupActivityAdapter {
         ObjectNode result = mapper.createObjectNode();
         result.set("items", items);
         return result;
+    }
+
+    private static void addDetail(ArrayNode details, String label, String content, String summary) {
+        String cleaned = cleanText(content);
+        if (cleaned.isBlank() || cleaned.equals(summary) || details.size() >= 12) return;
+        if (cleaned.length() > 1500) cleaned = cleaned.substring(0, 1499) + "…";
+        ObjectNode section = details.addObject();
+        section.put("label", label);
+        section.put("text", cleaned);
+    }
+
+    private static String secureUrl(String value) {
+        return value.startsWith("https://") && value.length() <= 255 && !value.matches(".*\\s.*")
+            ? value : "";
     }
 
     static String kind(String title, String category) {
