@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { api } from "./client";
+import EditablePicker from "./EditablePicker";
 import { Sparkles, X, Check } from "lucide-react";
 
 const emptyFees = { shippingFee: "", cuShippingFee: "", gsShippingFee: "" };
@@ -90,6 +91,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const selectCategory = (a, b) => { manual.current++; setTop(a); setSub(b); };
   const save = async e => {
     e.preventDefault(); setMsg("");
+    if (!top.trim() || !sub.trim()) { setMsg("카테고리와 상세 분류를 입력하거나 선택해주세요."); return; }
     if (!shipping && !direct) { setMsg("택배 또는 직거래를 선택해주세요."); return; }
     if (shipping && !included && !Object.values(fees).some(v => v !== "")) { setMsg("배송비 입력에서 가능한 배송 방법의 금액을 입력해주세요."); return; }
     const numericPrice = Number(price.replaceAll(",", ""));
@@ -124,7 +126,17 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
           <div>{suggestedTitles(suggestion).map(candidate => <button key={candidate} type="button" className={title === candidate ? "selected" : "outline"} onClick={() => { titleManuallyEdited.current = true; setTitle(candidate); }}>{candidate}</button>)}</div>
         </div>}
       </div></div>
-      <div className="market-form-row"><b>카테고리 *</b><div className="market-category-picker"><div>{Object.keys(catalog).map(k => <button type="button" key={k} className={top === k ? "selected" : ""} onClick={() => selectCategory(k, catalog[k][0])}>{k}<span>›</span></button>)}</div><div>{(catalog[top] || []).map(c => <button type="button" key={c} className={sub === c ? "selected" : ""} onClick={() => selectCategory(top, c)}>{c}{sub === c && <Check size={16}/>}</button>)}</div></div></div>
+      <div className="market-form-row">
+        <b>카테고리 *</b>
+        <div className="market-category-editors">
+          <label><span>대분류</span><EditablePicker label="상품 대분류" value={top} required maxLength={50}
+            options={Object.keys(catalog)} placeholder="직접 입력하거나 목록에서 선택"
+            onChange={(value) => { manual.current++; setTop(value); setSub(""); }}/></label>
+          <label><span>상세 분류</span><EditablePicker label="상품 상세 분류" value={sub} required maxLength={50}
+            options={catalog[top] || []} placeholder="예: 청바지, 후드티"
+            onChange={(value) => { manual.current++; setSub(value); }}/></label>
+        </div>
+      </div>
       <div className="market-form-row"><b>가격 (원) *</b><input name="price" aria-label="가격 (원)" type="text" inputMode="numeric" pattern="[0-9,]*" autoComplete="off" maxLength={15} value={price} onChange={e => setPrice(formatWon(e.target.value))} required placeholder="0"/></div>
       <div className="market-form-row"><b>상품 상태</b><div className="button-row">{[...new Set(["새 상품", "사용감 적음", "사용감 있음", condition])].map(c => <button type="button" key={c} className={condition === c ? "selected" : "outline"} onClick={() => setCondition(c)}>{condition === c && <Check size={16}/>} {c}</button>)}</div></div>
       <label className="market-form-row"><b>사이즈</b><input name="sizeText" defaultValue={initial?.sizeText} maxLength={50} placeholder="예: 250mm, M (선택)"/></label>
