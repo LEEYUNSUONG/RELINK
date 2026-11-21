@@ -2653,3 +2653,18 @@ button.product {
   .market-purchase-actions > button:first-child { order: 2; flex: 1; }
   .market-purchase-actions > button:last-child { flex: 1 1 100%; }
 }
+
+/* Match feedback choices: make the negative response a proper peer button. */
+.match-feedback .match-feedback-no {
+  border-color: #dbe3e8;
+  color: #647785;
+  background: #fff;
+}
+.match-feedback .match-feedback-no:hover {
+  color: #b34f4f;
+  border-color: #ebcaca;
+  background: #fff5f5;
+}
+.match-feedback .match-feedback-no:focus-visible {
+  outline-color: #d9a4a4;
+}
