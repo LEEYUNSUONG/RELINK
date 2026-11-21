@@ -419,9 +419,45 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                 <span className="badge">{p.category}</span>
                 <h1>{p.title}</h1>
                 <h2>{p.price.toLocaleString()}원</h2>
-                <p>상품 상태 · {p.conditionText || "미입력"}</p>
-                {p.sizeText && <p>사이즈 · {p.sizeText}</p>}
-                <h3>상품 설명</h3><p className="description">{p.description}</p>
+                <section className="market-product-overview" aria-label="상품 상세 소개">
+                  <div className="market-product-heading">
+                    <div>
+                      <span className="market-product-eyebrow">판매자가 직접 작성한 소개</span>
+                      <h3>상품 설명</h3>
+                    </div>
+                    {photos.length > 0 && <span className="market-product-photo-count">사진 {photos.length}장</span>}
+                  </div>
+                  <div className="market-product-description">
+                    <p>{p.description?.trim() || "아직 작성된 상품 설명이 없어요."}</p>
+                  </div>
+                  <div className="market-product-facts-section">
+                    <h4>상품 상세 정보</h4>
+                    <dl className="market-product-facts">
+                      <div>
+                        <dt>상품 상태</dt>
+                        <dd>{p.conditionText || "미입력"}</dd>
+                      </div>
+                      <div>
+                        <dt>카테고리</dt>
+                        <dd>{p.category || "미입력"}</dd>
+                      </div>
+                      {p.sizeText && (
+                        <div>
+                          <dt>사이즈</dt>
+                          <dd>{p.sizeText}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>거래 가능 방식</dt>
+                        <dd>{p.shipping && p.directTrade ? "택배 · 직거래" : p.shipping ? "택배" : p.directTrade ? "직거래" : "판매자에게 확인"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <p className="market-product-check-note">
+                    <Shield size={16} aria-hidden="true" />
+                    <span>구매 전 사진과 설명을 확인하고, 상품 상태·구성품·거래 조건을 판매자와 확인해 주세요.</span>
+                  </p>
+                </section>
                 <div className="product-trade-info"><b>거래 방법</b>
                   {p.shipping && <div><strong>택배</strong>{p.shippingIncluded ? <span>배송비 포함 · 무료배송</span> : <div>{[["일반택배", p.shippingFee], ["CU 반값택배", p.cuShippingFee], ["GS 반값택배", p.gsShippingFee]].filter(([,fee]) => fee != null).map(([name,fee]) => <p key={name}>{name} · 배송비 {fee.toLocaleString()}원</p>)}</div>}</div>}
                   {p.directTrade && <div><strong>직거래</strong><span>직거래 장소 · {p.meetingPlace || "채팅으로 협의"}</span></div>}
