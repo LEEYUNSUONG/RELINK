@@ -10,6 +10,8 @@ import {
   ShoppingCart,
   Bookmark,
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Send,
   Trash2,
   ImagePlus,
@@ -297,14 +299,73 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
           <>
             <div className="panel detail-grid">
               <div className="detail-image">
-                {photos.length ? (
-                  <img src={photos[photoIndex] || photos[0]} className="thumb" alt={p.title} />
-                ) : (
-                  <div className="thumb placeholder">
-                    <ShoppingCart size={60} />
+                <div
+                  className="market-gallery-main"
+                  role="group"
+                  aria-label="상품 사진 갤러리"
+                  tabIndex={photos.length > 1 ? 0 : undefined}
+                  onKeyDown={(event) => {
+                    if (photos.length < 2) return;
+                    if (event.key === "ArrowLeft") {
+                      event.preventDefault();
+                      setPhotoIndex((index) => (index - 1 + photos.length) % photos.length);
+                    } else if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      setPhotoIndex((index) => (index + 1) % photos.length);
+                    }
+                  }}
+                >
+                  {photos.length ? (
+                    <img
+                      src={photos[photoIndex] || photos[0]}
+                      className="thumb"
+                      alt={`${p.title} 상품 사진 ${photoIndex + 1} / ${photos.length}`}
+                    />
+                  ) : (
+                    <div className="thumb placeholder">
+                      <ShoppingCart size={60} />
+                    </div>
+                  )}
+                  {photos.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="market-gallery-arrow prev"
+                        aria-label="이전 상품 사진"
+                        onClick={() => setPhotoIndex((index) => (index - 1 + photos.length) % photos.length)}
+                      >
+                        <ChevronLeft size={22} />
+                      </button>
+                      <button
+                        type="button"
+                        className="market-gallery-arrow next"
+                        aria-label="다음 상품 사진"
+                        onClick={() => setPhotoIndex((index) => (index + 1) % photos.length)}
+                      >
+                        <ChevronRight size={22} />
+                      </button>
+                      <span className="market-gallery-count" aria-live="polite">
+                        {photoIndex + 1} / {photos.length}
+                      </span>
+                    </>
+                  )}
+                </div>
+                {photos.length > 1 && (
+                  <div className="market-thumbnails" aria-label="상품 사진 미리보기">
+                    {photos.map((url, i) => (
+                      <button
+                        key={`${url}-${i}`}
+                        type="button"
+                        aria-label={`상품 사진 ${i + 1} 보기`}
+                        aria-pressed={photoIndex === i}
+                        className={photoIndex === i ? "selected" : ""}
+                        onClick={() => setPhotoIndex(i)}
+                      >
+                        <img src={url} alt={`${p.title} 미리보기 ${i + 1}`} />
+                      </button>
+                    ))}
                   </div>
                 )}
-                {photos.length > 1 && <div className="market-thumbnails">{photos.map((url, i) => <button key={url} type="button" aria-label={`상품 사진 ${i + 1}`} aria-pressed={photoIndex === i} className={photoIndex === i ? "selected" : ""} onClick={() => setPhotoIndex(i)}><img src={url} alt={`${p.title} ${i + 1}`}/></button>)}</div>}
                 <section className="market-seller-card" aria-label="판매자 프로필">
                   <div className="market-seller-avatar">
                     {detail.data.sellerImage
