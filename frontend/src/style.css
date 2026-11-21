@@ -2341,3 +2341,23 @@ button.product {
   .marketplace-empty { padding: 39px 16px 23px; }
   .market-ai-service { flex-wrap: wrap; }
 }
+
+/* Advisory image-to-model matches: the seller must confirm the exact model. */
+.market-model-suggestions {
+  margin: -7px 0 24px 160px;
+  padding: 16px 18px;
+  border: 1px solid #cce7dc;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #f5fbf7, #f8fafc);
+  display: grid;
+  gap: 11px;
+}
+.market-model-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 15px; }
+.market-model-heading b { color: #1b6b52; font-size: 13px; }
+.market-model-suggestions .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.market-model-suggestions .button-row button { background: #fff; border: 1px solid #d7e5e2; padding: 9px 12px; font-size: 12px; }
+.market-model-suggestions .button-row button.selected { background: #def6e9; border-color: #10b66c; }
+.market-model-suggestions small { line-height: 1.6; }
+@media (max-width: 700px) {
+  .market-model-suggestions { margin-left: 0; padding: 13px; }
+}
