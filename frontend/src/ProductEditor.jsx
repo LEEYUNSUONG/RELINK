@@ -3,6 +3,17 @@ import { api } from "./client";
 import EditablePicker from "./EditablePicker";
 import { Sparkles, X, Check } from "lucide-react";
 
+const MODEL_NUMBER_TO_NAME = {
+  ...Object.fromEntries(["A3531","A3532","A3533","A3439","A3440","A3441"].map(code => [code,"애플 에어팟 5"])),
+  ...Object.fromEntries(["A3053","A3050","A3054","A3058"].map(code => [code,"애플 에어팟 4"])),
+  ...Object.fromEntries(["A3056","A3055","A3057","A3059"].map(code => [code,"애플 에어팟 4 ANC"])),
+  ...Object.fromEntries(["A3063","A3064","A3065","A3122"].map(code => [code,"애플 에어팟 프로 3"])),
+  ...Object.fromEntries(["A3047","A3048","A3049","A2931","A2699","A2698"].map(code => [code,"애플 에어팟 프로 2"])),
+  ...Object.fromEntries(["A2084","A2083"].map(code => [code,"애플 에어팟 프로 1"])),
+  ...Object.fromEntries(["A2565","A2564"].map(code => [code,"애플 에어팟 3"])),
+  ...Object.fromEntries(["A2032","A2031"].map(code => [code,"애플 에어팟 2"]))
+};
+
 const emptyFees = { shippingFee: "", cuShippingFee: "", gsShippingFee: "" };
 const feeLabels = { shippingFee: "일반택배", cuShippingFee: "CU 반값택배", gsShippingFee: "GS 반값택배" };
 
@@ -32,6 +43,8 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const [aiOn, setAiOn] = useState(true), [analyzing, setAnalyzing] = useState(false);
   const [aiStatus, setAiStatus] = useState(null);
   const [suggestion, setSuggestion] = useState(null), [selectedModel, setSelectedModel] = useState("");
+  const [modelCode, setModelCode] = useState("");
+  const modelCodeMatch = MODEL_NUMBER_TO_NAME[modelCode.trim().toUpperCase()] || "";
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false);
   const [shipping, setShipping] = useState(initial?.shipping ?? false);
@@ -64,12 +77,14 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     dialog?.addEventListener("keydown", trap);
     return () => { document.removeEventListener("keydown", handleKey); dialog?.removeEventListener("keydown", trap); before?.focus(); };
   }, [drawer]);
-  const analyze = async url => {
+  const analyze = async urls => {
+    const analyzedImages = (Array.isArray(urls) ? urls : [urls, ...images.filter(u => u !== urls)]).filter(Boolean).slice(0, 3);
+    const url = analyzedImages[0];
     if (!url) return;
     const id = ++request.current, edit = manual.current;
     setAnalyzing(true); setSuggestion(null); setSelectedModel("");
     try {
-      const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url } });
+      const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url, imageUrls: analyzedImages } });
       if (id !== request.current) return;
       setSuggestion(d);
       if (!d.available) setAiStatus({ available: false, message: d.message || "AI 서버가 꺼져 있어요." });
@@ -85,14 +100,14 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     finally { if (id === request.current) setAnalyzing(false); }
   };
   const photoChanged = (index, url) => {
-    request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel("");
+    request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel(""); setModelCode("");
     const next = [...images]; if (url) next[index] = url; else next.splice(index, 1);
     setImages(next);
     if (!url && index === 0 && !titleManuallyEdited.current && autoTitle.current) {
       setTitle("");
       autoTitle.current = "";
     }
-    if (aiOn && (url || (index === 0 && next[0]))) void analyze(url || next[0]);
+    if (aiOn && next[0]) void analyze(next);
   };
   const selectCategory = (a, b) => { manual.current++; setSelectedModel(""); setTop(a); setSub(b); };
   const chooseModel = name => {
@@ -126,7 +141,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     <div className="section-title"><h2>{initial ? "상품 수정" : "상품 등록"}</h2></div>
     <form ref={form} className="panel market-editor" onSubmit={save}>
       <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리를 추천하고 제목 초안도 제안해요. 선택과 입력은 언제든 직접 수정할 수 있어요.</p></div>
-        <label className="ai-toggle"><span>자동 분석 {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel(""); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
+        <label className="ai-toggle"><span>자동 분석 {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel(""); if (e.target.checked && images[0]) void analyze(images); }}/></label>
       </div>
       <div className={"market-ai-service " + (aiStatus?.available ? "ready" : "inactive")} role="status">
         <span className="market-ai-service-dot" />
@@ -137,8 +152,8 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       <div className="market-form-row"><b>상품 이미지</b><div><div className="market-photo-list">
         {images.map((url, i) => <div key={`${i}-${url}`}><Photo value={url} onChange={v => photoChanged(i, v)} onBusyChange={setUploading} disabled={uploading || busy} deleteMode="corner"/>{i === 0 && <small>대표 사진</small>}</div>)}
         {images.length < 5 && <Photo value="" onChange={v => photoChanged(images.length, v)} onBusyChange={setUploading} disabled={uploading || busy}/>}
-      </div><small>최대 5장 · JPG/PNG · 장당 5MB</small>
-      {aiOn && images.length > 0 && <button type="button" className="text-button" disabled={analyzing || uploading} onClick={() => analyze(images[0])}>{analyzing ? "AI가 사진을 분석하고 있어요…" : "AI 카테고리 다시 분석"}</button>}
+      </div><small>최대 5장 · JPG/PNG · 장당 5MB · AI는 대표 사진과 추가 사진 최대 2장을 함께 분석해요.</small>
+      {aiOn && images.length > 0 && <button type="button" className="text-button" disabled={analyzing || uploading} onClick={() => analyze(images)}>{analyzing ? "AI가 사진을 분석하고 있어요…" : "AI 카테고리 다시 분석"}</button>}
       {suggestion && <div className="ai-suggestion" role="status">{suggestion.available ? <><b>AI 추천 카테고리</b><div className="button-row">{[{category: suggestion.category, subcategory: suggestion.subcategory}, ...(suggestion.categoryAlternatives || [])].filter(x => catalog[x.category]?.includes(x.subcategory)).map(x => <button type="button" key={`${x.category}/${x.subcategory}`} className={top === x.category && sub === x.subcategory ? "selected" : "outline"} onClick={() => selectCategory(x.category, x.subcategory)}>{top === x.category && sub === x.subcategory && <Check size={14}/>} {x.category} &gt; {x.subcategory}</button>)}</div><small>사진의 배경이나 여러 물건 때문에 잘못 인식할 수 있어요. 확인 후 수정해주세요.</small></> : suggestion.message}</div>}
       </div></div>
       {aiOn && suggestion?.available && (suggestion.modelCandidates || []).length > 0 && top === suggestion.category && sub === suggestion.subcategory && <div className="market-model-suggestions">
@@ -147,6 +162,16 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
           {selectedModel === candidate.name && <Check size={14}/>} {i === 0 ? "1순위 후보 · " : ""}{candidate.name}
         </button>)}</div>
         <small>AI가 제품명이나 세대를 확인한 것은 아니에요. 상자·모델 번호와 비교해주세요. 목록에 없으면 상품명을 직접 입력하면 돼요.</small>
+      </div>}
+      {aiOn && suggestion?.available && <div className="market-model-check">
+        <div><b>모델 번호로 제품 확인</b><small>사진만으로 제품 세대를 구분하기 어렵다면 상자 또는 기기 설정에서 A로 시작하는 모델 번호를 확인해 주세요.</small></div>
+        {suggestion.imagesAnalyzed > 1 && <small>사진 {suggestion.imagesAnalyzed}장을 함께 비교했어요.</small>}
+        {suggestion.detectedModel && <div className="market-model-detected"><span>사진의 글자에서 감지한 후보: {suggestion.detectedModel.code} · {suggestion.detectedModel.name}</span><button type="button" className="outline" onClick={() => chooseModel(suggestion.detectedModel.name)}>이 모델 사용</button></div>}
+        <div className="market-model-number-row">
+          <input aria-label="제품 모델 번호" value={modelCode} onChange={e => setModelCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="예: A3053 (에어팟 4)" maxLength={12}/>
+          <button type="button" className="outline" disabled={!modelCodeMatch} onClick={() => chooseModel(modelCodeMatch)}>확인한 모델로 제목 설정</button>
+        </div>
+        {modelCodeMatch ? <small className="market-model-confirmed">{modelCode.trim().toUpperCase()} · {modelCodeMatch}에 해당해요. 제품에 적힌 번호인지 확인해주세요.</small> : modelCode && <small>등록된 모델 번호가 아니에요. 모델명은 직접 입력할 수 있어요.</small>}
       </div>}
       <div className="market-form-row"><b>상품명 *</b><div>
         <input name="title" aria-label="상품명" value={title} onChange={e => { titleManuallyEdited.current = true; setTitle(e.target.value); }} required maxLength={100} placeholder="상품명을 입력해주세요"/>
