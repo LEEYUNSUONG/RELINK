@@ -3053,3 +3053,125 @@ button.product {
   .market-checkout-input-row { grid-template-columns: 1fr; }
   .market-checkout-dialog { max-height: calc(100vh - 18px); }
 }
+
+
+/* Marketplace product details: keep the seller's own description,
+   then surface only facts that were actually saved with the listing. */
+.market-product-overview {
+  margin: 27px 0 0;
+  min-width: 0;
+}
+.market-product-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.market-product-eyebrow {
+  color: #43876f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.market-product-heading h3 {
+  margin: 5px 0 0;
+  color: #172c3b;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.market-product-photo-count {
+  color: #708790;
+  background: #f2f7f5;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.market-product-description {
+  margin-top: 14px;
+  padding: 19px 20px;
+  border: 1px solid #dce8e2;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffffff, #f7fbf9);
+}
+.market-product-description p {
+  margin: 0;
+  color: #2a404c;
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.market-product-facts-section {
+  margin-top: 19px;
+}
+.market-product-facts-section h4 {
+  margin: 0;
+  color: #1b3443;
+  font-size: 14px;
+  font-weight: 750;
+}
+.market-product-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.market-product-facts > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+  padding: 13px 14px;
+  border: 1px solid #e7eeeb;
+  border-radius: 10px;
+  background: #f8faf9;
+}
+.market-product-facts dt {
+  color: #778993;
+  font-size: 11px;
+}
+.market-product-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: #233c4b;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.market-product-check-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 15px 0 0;
+  color: #5e7772;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.market-product-check-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #2b9875;
+}
+.market-description-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.market-description-editor-field textarea {
+  min-height: 140px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.market-description-editor-field small {
+  color: #6c818b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .market-product-description { padding: 16px; }
+  .market-product-facts { grid-template-columns: 1fr; }
+}
