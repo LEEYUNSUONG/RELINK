@@ -884,6 +884,7 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
     [msg, setMsg] = useState("");
   const [registrationPreview, setRegistrationPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   const [detailTab, setDetailTab] = useState("details");
   const [inquiryText, setInquiryText] = useState("");
   const [inquiryBusy, setInquiryBusy] = useState(false);
@@ -924,7 +925,10 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
   );
   const detailSections = registrationPreview?.available && registrationPreview.sections?.length
     ? registrationPreview.sections : parseActivitySections(detail?.detailsJson);
-  const detailPoster = registrationPreview?.posterUrl || detail?.imageUrl;
+  const detailPoster = registrationPreview?.posterUrl
+    ? "/api/opportunities/" + detail.id + "/poster"
+    : detail?.imageUrl;
+  useEffect(() => { setPosterFailed(false); }, [detail?.id, detailPoster]);
   const registrationUrl = registrationPreview?.formUrl || detail?.applicationUrl;
   const relatedTeams = detail
     ? teams.filter((team) => Number(team.opportunityId) === Number(detail.id))
@@ -949,20 +953,21 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
             <p className="activity-detail-subtitle">모집 정보와 지원 조건을 확인하고, 함께할 팀원을 찾아보세요.</p>
             <div className="activity-detail-hero">
               <div className="activity-detail-hero-poster">
-                {detailPoster ? (
+                {detailPoster && !posterFailed ? (
                   <img
                     src={detailPoster}
                     alt={detail.title + " 모집 포스터"}
                     loading="lazy"
                     referrerPolicy="no-referrer"
+                    onError={() => setPosterFailed(true)}
                   />
                 ) : (
                   <div className="activity-detail-poster-placeholder">
                     <Trophy size={40} />
-                    <span>공식 포스터가 등록되지 않았어요</span>
+                    <span>{posterFailed ? "포스터를 불러오지 못했어요" : "공식 포스터가 등록되지 않았어요"}</span>
                   </div>
                 )}
-                <small>공고 포스터 · 원본 정보는 공식 안내에서 확인할 수 있어요.</small>
+                <small>포스터가 보이지 않으면 아래 공식 안내에서 원문을 확인해 주세요.</small>
               </div>
               <div className="activity-detail-hero-copy">
                 <div className="activity-detail-overview-label">모집 정보</div>
