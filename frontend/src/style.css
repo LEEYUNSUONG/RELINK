@@ -2668,3 +2668,74 @@ button.product {
 .match-feedback .match-feedback-no:focus-visible {
   outline-color: #d9a4a4;
 }
+
+
+/* Activity feed: concise summaries, detailed original information. */
+.activity-card-eyebrow,
+.activity-summary-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: #238569;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .01em;
+}
+.activity-card-summary {
+  color: #4e6574;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 9px 0 17px;
+  min-height: 66px;
+  overflow-wrap: anywhere;
+}
+.activity-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  border-top: 1px solid #e6eceb;
+  padding-top: 13px;
+  color: #6c7f8b;
+  font-size: 12px;
+}
+.activity-card-footer span {
+  overflow-wrap: anywhere;
+}
+.activity-card-footer small {
+  color: #238569;
+  font-weight: 650;
+}
+.activity-summary-panel {
+  margin-top: 24px;
+  padding: 19px 22px;
+  background: linear-gradient(120deg, #eef9f4, #f7fafb);
+  border: 1px solid #cfe8dc;
+  border-radius: 12px;
+}
+.activity-summary-panel .activity-summary-eyebrow {
+  margin-top: 0;
+}
+.activity-summary-panel p {
+  color: #193e38;
+  font-size: 15px;
+  line-height: 1.85;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.activity-summary-panel small {
+  color: #71878c;
+  line-height: 1.6;
+}
+.activity-detail-heading {
+  font-size: 18px;
+  margin: 27px 0 0;
+  color: #163349;
+}
+.activity-full-description {
+  line-height: 1.9;
+  color: #405969;
+  overflow-wrap: anywhere;
+}
