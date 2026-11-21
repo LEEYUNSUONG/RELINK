@@ -194,7 +194,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       <div className="market-form-row"><b>가격 (원) *</b><input name="price" aria-label="가격 (원)" type="text" inputMode="numeric" pattern="[0-9,]*" autoComplete="off" maxLength={15} value={price} onChange={e => setPrice(formatWon(e.target.value))} required placeholder="0"/></div>
       <div className="market-form-row"><b>상품 상태</b><div className="button-row">{[...new Set(["새 상품", "사용감 적음", "사용감 있음", condition])].map(c => <button type="button" key={c} className={condition === c ? "selected" : "outline"} onClick={() => setCondition(c)}>{condition === c && <Check size={16}/>} {c}</button>)}</div></div>
       <label className="market-form-row"><b>사이즈</b><input name="sizeText" defaultValue={initial?.sizeText} maxLength={50} placeholder="예: 250mm, M (선택)"/></label>
-      <label className="market-form-row"><b>상품 설명 *</b><textarea name="description" defaultValue={initial?.description} required rows={5} maxLength={3000} placeholder="상품 상태, 사용 기간, 구성품 등을 자세히 적어주세요."/></label>
+      <label className="market-form-row"><b>상품 설명 *</b><span className="market-description-editor-field"><textarea name="description" defaultValue={initial?.description} required rows={6} maxLength={3000} placeholder={"예) 약 6개월 사용했고 정상 작동합니다.\n모서리에 작은 사용 흔적이 있으며, 박스와 충전 케이블을 함께 드립니다.\n사진에 보이는 구성품이 전부예요."}/><small>사용 기간 · 작동 상태 · 흠집이나 하자 · 구성품 · 거래 시 참고사항을 실제 상태에 맞게 적어주세요.</small></span></label>
       <div className="market-fulfillment">
         <b>거래 방법 *</b>
         <div className="market-delivery-methods">
