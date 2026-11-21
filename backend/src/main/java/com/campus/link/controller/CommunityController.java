@@ -57,8 +57,8 @@ import java.util.*; import java.time.*; import static com.campus.link.controller
  @GetMapping("/blocks") public Object blocks(Authentication a){return blocks.findAll().stream().filter(x->x.getUserId().equals(uid(a))).map(x->Map.of("id",x.getId(),"userId",x.getBlockedId(),"name",service.name(x.getBlockedId()))).toList();}
  @PostMapping("/blocks/{id}") public void block(@PathVariable Long id,Authentication a){required(users.findById(id));if(id.equals(uid(a)))throw new FieldError("id","본인을 차단할 수 없습니다.");if(blocks.findAll().stream().anyMatch(b->b.getUserId().equals(uid(a))&&b.getBlockedId().equals(id)))return;var b=new BlockedUser();b.setUserId(uid(a));b.setBlockedId(id);blocks.save(b);}
  @DeleteMapping("/blocks/{id}") public void unblock(@PathVariable Long id,Authentication a){var b=required(blocks.findById(id));own(b.getUserId(),a);blocks.delete(b);}
- public record InquiryInput(@NotBlank @Pattern(regexp="오류|신고|로그인 문제|이용 문의|기능 제안|기타") String category,@NotBlank @Size(max=100) String title,@NotBlank @Size(max=4000) String content){}
- @PostMapping("/inquiries") public Inquiry inquiry(@Valid @RequestBody InquiryInput b,Authentication a){var i=new Inquiry();i.setUserId(uid(a));i.setCategory(b.category);i.setTitle(b.title);i.setContent(b.content);return inquiries.save(i);}
+ public record InquiryInput(@Pattern(regexp="오류|신고|로그인 문제|이용 문의|기능 제안|기타") String category,@NotBlank @Size(max=100) String title,@NotBlank @Size(max=4000) String content){}
+ @PostMapping("/inquiries") public Inquiry inquiry(@Valid @RequestBody InquiryInput b,Authentication a){var i=new Inquiry();i.setUserId(uid(a));i.setCategory(b.category==null?"이용 문의":b.category);i.setTitle(b.title);i.setContent(b.content);return inquiries.save(i);}
  @GetMapping("/inquiries") public Object inquiries(Authentication a){return inquiries.findAll().stream().filter(i->i.getUserId().equals(uid(a))).sorted(Comparator.comparing(Inquiry::getCreatedAt).reversed()).toList();}
  @GetMapping("/support") public Object support(){return articles.findAll();}
  @GetMapping("/admin/inquiries") public Object allInquiries(Authentication a){service.admin(a);return inquiries.findAll();}
