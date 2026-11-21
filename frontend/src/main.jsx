@@ -208,7 +208,8 @@ function App() {
       setError(e.message);
     }
   };
-  const auth = page === "login" || page === "signup" || page === "recovery" || page === "terms";
+  const isRecovery = ["recovery", "recovery-find", "recovery-reset"].includes(page);
+  const auth = page === "login" || page === "signup" || isRecovery || page === "terms";
   return (
     <>
       <header>
@@ -381,8 +382,8 @@ function App() {
         {auth ? (
           page === "terms" ? (
             <TermsPreview onClose={() => { window.history.replaceState(null, "", window.location.pathname); go("home"); }} />
-          ) : page === "recovery" ? (
-            <Recovery go={go} />
+          ) : isRecovery ? (
+            <Recovery key={page} initialMode={page === "recovery-find" ? "FIND" : "RESET"} go={go} />
           ) : (
             <Auth
               key={page}
@@ -926,9 +927,11 @@ function Auth({ signup, socialMode, go, onLogin }) {
       </form>
       <SocialEntry config={config} />
       {!signup && (
-        <button className="text-button" onClick={() => go("recovery")}>
-          아이디 찾기 · 비밀번호 재설정
-        </button>
+        <div className="auth-recovery-links" aria-label="계정 찾기">
+          <button type="button" onClick={() => go("recovery-find")}>아이디 찾기</button>
+          <span aria-hidden="true" className="auth-recovery-separator" />
+          <button type="button" onClick={() => go("recovery-reset")}>비밀번호 재설정</button>
+        </div>
       )}
       <div className="auth-switch">
         {signup ? "이미 회원이신가요?" : "아직 계정이 없으신가요?"}
@@ -1730,8 +1733,8 @@ function departmentInterestChoices(department) {
   ];
   const group = groups.find(([pattern]) => pattern.test(text));
   if (group) return group[1];
-  const major = text.replace(/(학과|학부|전공|과)$/u, "").trim();
-  return [major + " 실습", major + " 관련 공모전", major + " 취업·진로", "대외활동"];
+  // Avoid inventing vague interests for departments without a reliable match.
+  return [];
 }
 function Profile({ user, setUser, logout, settings, items, open }) {
   const [profileImage, setProfileImage] = useState(user.profileImage || "");
@@ -1788,7 +1791,7 @@ function Profile({ user, setUser, logout, settings, items, open }) {
             </div>
           </div>
           <Field label="프로필 사진">
-            <Photo value={profileImage} onChange={setProfileImage} />
+            <Photo value={profileImage} onChange={setProfileImage} deleteMode="corner" />
           </Field>
           <Field label="이름" error={errors.name}>
             <input name="name" defaultValue={user.name} maxLength={50} />
@@ -1809,6 +1812,7 @@ function Profile({ user, setUser, logout, settings, items, open }) {
               maxLength={100}
             />
           </Field>
+          {(choices.length > 0 || interests.length > 0) && (
           <Field label="관심 분야">
             <div className="chips">
               {[...new Set([...choices, ...interests])].map((c) => (
@@ -1829,6 +1833,7 @@ function Profile({ user, setUser, logout, settings, items, open }) {
               ))}
             </div>
           </Field>
+          )}
           <Field label="관심 분야 직접 추가">
             <input
               placeholder="분야를 입력하고 Enter"
