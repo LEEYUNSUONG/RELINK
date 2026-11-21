@@ -748,6 +748,19 @@ function summarizeActivityContent(value, maxChars = 165) {
   return (lastSpace > maxChars * 0.7 ? clipped.slice(0, lastSpace) : clipped).trimEnd() + "…";
 }
 
+function parseActivitySections(value) {
+  if (!value) return [];
+  try {
+    const sections = JSON.parse(value);
+    if (!Array.isArray(sections)) return [];
+    return sections.filter((section) =>
+      typeof section?.label === "string" && typeof section?.text === "string" &&
+      section.label.trim() && section.text.trim()).slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
 export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
   const [detail, setDetail] = useState(
       items.find((x) => x.id === initialId) || null,
@@ -776,6 +789,7 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
         [i.field, i.skills, i.summary].join(" ").includes(cat)) &&
       [i.title, i.summary].join(" ").includes(q),
   );
+  const detailSections = parseActivitySections(detail?.detailsJson);
   return (
     <>
       {detail ? (
@@ -785,37 +799,69 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
             목록으로
           </button>
           <section className="panel activity-detail">
-            <span className="badge purple">{detail.type}</span>
-            {detail.sourceKey?.startsWith("kstartup:") && <span className="activity-provider">K-Startup · 공공데이터포털</span>}
-            <h1>{detail.title}</h1>
-            {detail.imageUrl && (
-              <img
-                className="activity-poster"
-                src={detail.imageUrl}
-                alt={detail.title}
-              />
-            )}
-            <dl>
-              <dt>분야</dt>
-              <dd>
-                {detail.field} / {detail.subfield}
-              </dd>
-              <dt>대상</dt>
-              <dd>{detail.target}</dd>
-              <dt>주최</dt>
-              <dd>{detail.host}</dd>
-              <dt>마감</dt>
-              <dd>{detail.deadline}</dd>
-              <dt>지역</dt>
-              <dd>{detail.region}</dd>
-            </dl>
-            <div className="activity-summary-panel">
-              <span className="activity-summary-eyebrow">핵심 요약</span>
-              <p>{summarizeActivityContent(detail.summary, 280)}</p>
-              <small>공고 내용을 간추린 미리보기예요. 지원 자격·일정은 공식 안내에서 확인해 주세요.</small>
+            <div className="activity-detail-topline">
+              <span className="badge purple">{detail.type}</span>
+              {detail.sourceKey?.startsWith("kstartup:") && (
+                <span className="activity-provider">K-Startup · 공공데이터포털</span>
+              )}
             </div>
-            <h2 className="activity-detail-heading">공고 상세 내용</h2>
-            <p className="description activity-full-description">{detail.summary}</p>
+            <h1>{detail.title}</h1>
+            <p className="activity-detail-subtitle">모집 요약부터 신청 조건까지 한눈에 확인해 보세요.</p>
+
+            <div className="activity-fact-grid">
+              {(detail.startDate || detail.deadline) && (
+                <div className="activity-fact"><span>접수 기간</span>
+                  <strong>{detail.startDate || "시작일 확인"} ~ {detail.deadline || "마감일 확인"}</strong>
+                </div>
+              )}
+              {detail.target && <div className="activity-fact"><span>모집 대상</span><strong>{detail.target}</strong></div>}
+              {detail.host && <div className="activity-fact"><span>주관 기관</span><strong>{detail.host}</strong></div>}
+              {detail.region && <div className="activity-fact"><span>모집 지역</span><strong>{detail.region}</strong></div>}
+              {(detail.field || detail.subfield) && (
+                <div className="activity-fact"><span>분야</span>
+                  <strong>{[detail.field, detail.subfield].filter(Boolean).join(" / ")}</strong>
+                </div>
+              )}
+            </div>
+
+            <div className="activity-summary-panel">
+              <span className="activity-summary-eyebrow">공고 핵심 내용</span>
+              <p>{summarizeActivityContent(detail.summary, 450)}</p>
+              <small>공식 공고에서 가져온 내용이에요. 마감 시간과 상세 자격은 접수 페이지에서 다시 확인해 주세요.</small>
+            </div>
+
+            {detail.imageUrl && (
+              <div className="activity-poster-wrap">
+                <h2 className="activity-detail-heading">모집 포스터</h2>
+                <img
+                  className="activity-poster"
+                  src={detail.imageUrl}
+                  alt={detail.title + " 모집 포스터"}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            )}
+            <h2 className="activity-detail-heading">상세 모집 안내</h2>
+            {detailSections.length > 0 ? (
+              <div className="activity-sections">
+                {detailSections.map((section, index) => (
+                  <article className="activity-section" key={section.label + index}>
+                    <h3>{section.label}</h3>
+                    <p>{section.text}</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="activity-no-details">
+                <p className="description activity-full-description">{detail.summary}</p>
+                <small>이 공고는 API에 별도 상세 항목이 제공되지 않았어요. 전체 일정·교육 장소·혜택·포스터는 공식 신청 페이지를 확인해 주세요.</small>
+              </div>
+            )}
+            <div className="activity-source-notice">
+              <Shield size={18} />
+              <p>신청 조건이나 일정은 변경될 수 있어요. 지원하기 전에 주최기관의 공식 페이지에서 최종 확인해 주세요.</p>
+            </div>
             <div className="button-row">
               <button
                 className="outline"
@@ -834,14 +880,24 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
                 <Bookmark size={17} />
                 {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
               </button>
-              {detail.sourceUrl?.startsWith("https://") && (
+              {detail.applicationUrl?.startsWith("https://") && (
                 <a
                   className="primary link-button"
+                  href={detail.applicationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  접수하러 가기
+                </a>
+              )}
+              {detail.sourceUrl?.startsWith("https://") && (
+                <a
+                  className={detail.applicationUrl ? "outline link-button" : "primary link-button"}
                   href={detail.sourceUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
-                  공식 안내 · 지원
+                  공식 공고 원문 보기
                 </a>
               )}
               <button
