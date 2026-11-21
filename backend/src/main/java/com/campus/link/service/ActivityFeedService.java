@@ -240,6 +240,10 @@ public class ActivityFeedService {
     private void apply(Opportunity o, JsonNode n, String title, String type, String summary, String link, LocalDate deadline) {
         o.setTitle(title); o.setType(type); o.setSummary(summary); o.setSourceUrl(link);
         o.setDeadline(deadline); o.setCountry("KR");
+        o.setStartDate(date(n, "startDate"));
+        o.setApplicationUrl(url(n, "applicationUrl"));
+        o.setImageUrl(url(n, "imageUrl"));
+        o.setDetailsJson(details(n));
         o.setField(text(n, "field")); o.setSubfield(text(n, "subfield"));
         o.setHost(text(n, "host")); o.setTarget(text(n, "target"));
         o.setRegion(text(n, "region")); o.setRelatedDepartment(text(n, "relatedDepartment"));
@@ -248,6 +252,10 @@ public class ActivityFeedService {
 
     /** Secondary feeds may supply missing fields, but cannot overwrite the canonical source. */
     private void fillMissing(Opportunity o, JsonNode n) {
+        if (o.getStartDate() == null) o.setStartDate(date(n, "startDate"));
+        if (blank(o.getApplicationUrl())) o.setApplicationUrl(url(n, "applicationUrl"));
+        if (blank(o.getImageUrl())) o.setImageUrl(url(n, "imageUrl"));
+        if (blank(o.getDetailsJson())) o.setDetailsJson(details(n));
         if (blank(o.getField())) o.setField(text(n, "field"));
         if (blank(o.getSubfield())) o.setSubfield(text(n, "subfield"));
         if (blank(o.getHost())) o.setHost(text(n, "host"));
@@ -277,6 +285,31 @@ public class ActivityFeedService {
     private String text(JsonNode n, String key) {
         String value = n.path(key).asText("").trim();
         return value.substring(0, Math.min(value.length(), 100));
+    }
+
+    private LocalDate date(JsonNode n, String key) {
+        try { return LocalDate.parse(n.path(key).asText("")); }
+        catch (Exception ignored) { return null; }
+    }
+
+    private String url(JsonNode n, String key) {
+        String value = n.path(key).asText("").trim();
+        return value.length() <= 255 && value.matches("https://[^\\s]+") ? value : null;
+    }
+
+    private String details(JsonNode n) {
+        String value = n.path("detailsJson").asText("").trim();
+        if (value.isEmpty() || value.length() > 12000) return null;
+        try {
+            JsonNode sections = json.readTree(value);
+            if (!sections.isArray() || sections.size() > 12) return null;
+            for (JsonNode section : sections) {
+                if (!section.path("label").isTextual() || !section.path("text").isTextual()
+                    || section.path("label").asText().length() > 70
+                    || section.path("text").asText().length() > 1501) return null;
+            }
+            return value;
+        } catch (Exception ignored) { return null; }
     }
 
     private record FeedSpec(String url, String token) {}
