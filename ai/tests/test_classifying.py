@@ -43,6 +43,20 @@ class ClassifyingTest(unittest.TestCase):
                 self.call(value)
             self.assertEqual(caught.exception.status_code, 422)
 
+    def test_model_hints_require_product_opt_in_and_never_verify_identity(self):
+        self.labels = [dict(category='도서·문구', subcategory='전공책', prompt='a book'),
+                       dict(category='디지털·가전', subcategory='이어폰', prompt='wireless earbuds')]
+        self.app.state.models.encode_labels = lambda prompts: [[0., 1.]] + [[1., 0.]] * (len(prompts)-1)
+        generic = self.call()
+        self.assertEqual(generic['modelCandidates'], [])
+        candidate = self.classify(image=UploadFile(io.BytesIO(b'test'), filename='test.jpg'),
+                                  categories=json.dumps(self.labels), colors=json.dumps(self.colors),
+                                  recommend_models=True)
+        self.assertEqual(candidate['subcategory'], '이어폰')
+        self.assertEqual(len(candidate['modelCandidates']), 3)
+        self.assertTrue(candidate['modelConfirmationRequired'])
+        self.assertFalse(candidate['calibrated'])
+
     def test_signed_similarity_is_preserved(self):
         self.assertEqual(ranked([{'prompt': 'x'}], [[-1., 0.]], [1., 0.])[0]['confidence'], -100)
 
