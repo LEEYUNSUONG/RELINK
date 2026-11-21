@@ -53,9 +53,20 @@ class ClassifyingTest(unittest.TestCase):
                                   categories=json.dumps(self.labels), colors=json.dumps(self.colors),
                                   recommend_models=True)
         self.assertEqual(candidate['subcategory'], '이어폰')
-        self.assertEqual(len(candidate['modelCandidates']), 3)
+        self.assertEqual(len(candidate['modelCandidates']), 5)
         self.assertTrue(candidate['modelConfirmationRequired'])
         self.assertFalse(candidate['calibrated'])
+
+    def test_extra_product_photo_is_combined_without_changing_lost_item_contract(self):
+        self.labels = [dict(category='도서·문구', subcategory='전공책', prompt='a book'),
+                       dict(category='디지털·가전', subcategory='이어폰', prompt='wireless earbuds')]
+        self.app.state.models.encode_labels = lambda prompts: [[0., 1.]] + [[1., 0.]] * (len(prompts)-1)
+        combined = self.classify(image=UploadFile(io.BytesIO(b'first'), filename='one.jpg'),
+                                 categories=json.dumps(self.labels), colors=json.dumps(self.colors),
+                                 recommend_models=True,
+                                 photos=[UploadFile(io.BytesIO(b'second'), filename='two.jpg')])
+        self.assertEqual(combined['imagesAnalyzed'], 2)
+        self.assertEqual(len(combined['modelCandidates']), 5)
 
     def test_signed_similarity_is_preserved(self):
         self.assertEqual(ranked([{'prompt': 'x'}], [[-1., 0.]], [1., 0.])[0]['confidence'], -100)
