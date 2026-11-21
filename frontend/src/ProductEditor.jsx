@@ -7,13 +7,15 @@ const emptyFees = { shippingFee: "", cuShippingFee: "", gsShippingFee: "" };
 const feeLabels = { shippingFee: "일반택배", cuShippingFee: "CU 반값택배", gsShippingFee: "GS 반값택배" };
 
 // Only suggest names grounded in the classification's category/color labels.
-function suggestedTitles(result) {
+function suggestedTitles(result, selectedModel = "") {
   if (!result?.available || typeof result.subcategory !== "string") return [];
-  const item = result.subcategory.trim();
+  const item = selectedModel || result.subcategory.trim();
   if (!item || item === "기타" || item.startsWith("기타 ")) return [];
   const color = typeof result.color === "string" ? result.color.trim() : "";
   const hasColor = Boolean(color && !["기타", "미확인", "없음"].includes(color));
-  return [...new Set([hasColor ? `${color} ${item}` : item, `${item} 판매`])].slice(0, 2);
+  return [...new Set(selectedModel
+    ? [hasColor ? `${selectedModel} ${color}` : selectedModel, `${selectedModel} 판매`]
+    : [hasColor ? `${color} ${item}` : item, `${item} 판매`])].slice(0, 2);
 }
 function formatWon(value) {
   const digits = String(value ?? "").replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
@@ -29,7 +31,8 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const [images, setImages] = useState(initial?.imageUrls?.length ? initial.imageUrls : initial?.imageUrl ? [initial.imageUrl] : []);
   const [aiOn, setAiOn] = useState(true), [analyzing, setAnalyzing] = useState(false);
   const [aiStatus, setAiStatus] = useState(null);
-  const [suggestion, setSuggestion] = useState(null), [msg, setMsg] = useState("");
+  const [suggestion, setSuggestion] = useState(null), [selectedModel, setSelectedModel] = useState("");
+  const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false);
   const [shipping, setShipping] = useState(initial?.shipping ?? false);
   const [direct, setDirect] = useState(initial?.directTrade ?? true);
@@ -64,7 +67,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
   const analyze = async url => {
     if (!url) return;
     const id = ++request.current, edit = manual.current;
-    setAnalyzing(true); setSuggestion(null);
+    setAnalyzing(true); setSuggestion(null); setSelectedModel("");
     try {
       const d = await api("/ai/classify-product", { method: "POST", body: { imageUrl: url } });
       if (id !== request.current) return;
@@ -82,7 +85,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     finally { if (id === request.current) setAnalyzing(false); }
   };
   const photoChanged = (index, url) => {
-    request.current++; setAnalyzing(false); setSuggestion(null);
+    request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel("");
     const next = [...images]; if (url) next[index] = url; else next.splice(index, 1);
     setImages(next);
     if (!url && index === 0 && !titleManuallyEdited.current && autoTitle.current) {
@@ -91,7 +94,17 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     }
     if (aiOn && (url || (index === 0 && next[0]))) void analyze(url || next[0]);
   };
-  const selectCategory = (a, b) => { manual.current++; setTop(a); setSub(b); };
+  const selectCategory = (a, b) => { manual.current++; setSelectedModel(""); setTop(a); setSub(b); };
+  const chooseModel = name => {
+    const next = selectedModel === name ? "" : name;
+    setSelectedModel(next);
+    const titles = suggestedTitles(suggestion, next);
+    if (titles.length) {
+      // A specific model is inserted only after the seller explicitly selects it.
+      titleManuallyEdited.current = true;
+      setTitle(titles[0]);
+    }
+  };
   const save = async e => {
     e.preventDefault(); setMsg("");
     if (!top.trim() || !sub.trim()) { setMsg("카테고리와 상세 분류를 입력하거나 선택해주세요."); return; }
@@ -113,7 +126,7 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
     <div className="section-title"><h2>{initial ? "상품 수정" : "상품 등록"}</h2></div>
     <form ref={form} className="panel market-editor" onSubmit={save}>
       <div className="market-ai-banner"><div><b><Sparkles size={19}/> AI로 상품 등록하기</b><p>사진을 분석해 카테고리를 추천하고 제목 초안도 제안해요. 선택과 입력은 언제든 직접 수정할 수 있어요.</p></div>
-        <label className="ai-toggle"><span>자동 분석 {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
+        <label className="ai-toggle"><span>자동 분석 {aiOn ? "켜짐" : "꺼짐"}</span><input type="checkbox" role="switch" aria-label="AI 자동 분석" checked={aiOn} onChange={e => { setAiOn(e.target.checked); request.current++; setAnalyzing(false); setSuggestion(null); setSelectedModel(""); if (e.target.checked && images[0]) void analyze(images[0]); }}/></label>
       </div>
       <div className={"market-ai-service " + (aiStatus?.available ? "ready" : "inactive")} role="status">
         <span className="market-ai-service-dot" />
@@ -128,11 +141,18 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       {aiOn && images.length > 0 && <button type="button" className="text-button" disabled={analyzing || uploading} onClick={() => analyze(images[0])}>{analyzing ? "AI가 사진을 분석하고 있어요…" : "AI 카테고리 다시 분석"}</button>}
       {suggestion && <div className="ai-suggestion" role="status">{suggestion.available ? <><b>AI 추천 카테고리</b><div className="button-row">{[{category: suggestion.category, subcategory: suggestion.subcategory}, ...(suggestion.categoryAlternatives || [])].filter(x => catalog[x.category]?.includes(x.subcategory)).map(x => <button type="button" key={`${x.category}/${x.subcategory}`} className={top === x.category && sub === x.subcategory ? "selected" : "outline"} onClick={() => selectCategory(x.category, x.subcategory)}>{top === x.category && sub === x.subcategory && <Check size={14}/>} {x.category} &gt; {x.subcategory}</button>)}</div><small>사진의 배경이나 여러 물건 때문에 잘못 인식할 수 있어요. 확인 후 수정해주세요.</small></> : suggestion.message}</div>}
       </div></div>
+      {aiOn && suggestion?.available && (suggestion.modelCandidates || []).length > 0 && top === suggestion.category && sub === suggestion.subcategory && <div className="market-model-suggestions">
+        <div className="market-model-heading"><b>AI 브랜드·모델 후보</b><small>사진과 비슷한 제품을 비교한 결과예요. 모델명을 확인하고 선택해주세요.</small></div>
+        <div className="button-row">{suggestion.modelCandidates.map((candidate, i) => <button type="button" key={candidate.name} className={selectedModel === candidate.name ? "selected" : "outline"} onClick={() => chooseModel(candidate.name)} aria-pressed={selectedModel === candidate.name}>
+          {selectedModel === candidate.name && <Check size={14}/>} {i === 0 ? "1순위 후보 · " : ""}{candidate.name}
+        </button>)}</div>
+        <small>AI가 제품명이나 세대를 확인한 것은 아니에요. 상자·모델 번호와 비교해주세요. 목록에 없으면 상품명을 직접 입력하면 돼요.</small>
+      </div>}
       <div className="market-form-row"><b>상품명 *</b><div>
         <input name="title" aria-label="상품명" value={title} onChange={e => { titleManuallyEdited.current = true; setTitle(e.target.value); }} required maxLength={100} placeholder="상품명을 입력해주세요"/>
-        {aiOn && suggestion?.available && suggestedTitles(suggestion).length > 0 && <div className="market-title-suggestions">
+        {aiOn && suggestion?.available && suggestedTitles(suggestion, selectedModel).length > 0 && <div className="market-title-suggestions">
           <span>추천 제목 <small>사진 분석 결과를 바탕으로 만든 초안입니다.</small></span>
-          <div>{suggestedTitles(suggestion).map(candidate => <button key={candidate} type="button" className={title === candidate ? "selected" : "outline"} onClick={() => { titleManuallyEdited.current = true; setTitle(candidate); }}>{candidate}</button>)}</div>
+          <div>{suggestedTitles(suggestion, selectedModel).map(candidate => <button key={candidate} type="button" className={title === candidate ? "selected" : "outline"} onClick={() => { titleManuallyEdited.current = true; setTitle(candidate); }}>{candidate}</button>)}</div>
         </div>}
       </div></div>
       <div className="market-form-row">
