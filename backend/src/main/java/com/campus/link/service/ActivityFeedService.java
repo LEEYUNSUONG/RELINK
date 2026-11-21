@@ -155,8 +155,9 @@ public class ActivityFeedService {
             }
 
             OpportunitySource alias = aliases.get(key);
+            Long aliasedId = alias == null ? null : alias.getOpportunityId();
             Opportunity opportunity = alias == null ? null : catalog.stream()
-                .filter(o -> Objects.equals(o.getId(), alias.getOpportunityId()))
+                .filter(o -> Objects.equals(o.getId(), aliasedId))
                 .findFirst().orElse(null);
             boolean primary = false;
             boolean newAlias = alias == null;
