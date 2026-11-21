@@ -65,8 +65,8 @@ import java.time.*; import java.util.*;
  public LostItem register(@Valid @RequestBody ItemInput b,Authentication a){
   boolean duplicate=lost.findAll().stream().anyMatch(i->i.getUserId().equals(uid(a))&&i.getType().equals(b.type)&&i.getTitle().equals(b.title)&&i.getItemDate().equals(b.itemDate)&&i.getLocation().equals(b.location)&&"ACTIVE".equals(i.getStatus()));
   if(duplicate)throw new FieldError("title","같은 물건을 이미 등록했어요. 기존 게시글을 확인해주세요.",409);
-  if(!codes.validCategory(b.category,b.subcategory))throw new FieldError("category","목록에 있는 분류를 선택해주세요.");
-  if(!codes.validColor(b.color))throw new FieldError("color","목록에 있는 색상을 선택해주세요.");
+  // Custom categories and colors are allowed; @NotBlank and @Size validate entered text.
+
   if(b.building!=null&&!b.building.isBlank()&&!codes.validPlace(b.building))throw new FieldError("location","목록에 있는 장소를 선택해주세요.");
   var alts=b.altBuildings==null?List.<String>of():b.altBuildings.stream().filter(x->x!=null&&!x.isBlank()&&!x.equals(b.building)).distinct().toList();
   if(alts.stream().anyMatch(x->!codes.validPlace(x)))throw new FieldError("altBuildings","목록에 있는 장소를 선택해주세요.");
