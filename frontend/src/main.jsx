@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import { api, resetCsrf } from "./client";
-import { SocialEntry, SocialConsent, TermsConsent } from "./SocialAuth";
+import { SocialEntry, SocialConsent, TermsConsent, TermsPreview } from "./SocialAuth";
 import {
   Photo,
   SearchFull,
@@ -68,13 +68,14 @@ const activityCats = {
 };
 function App() {
   const [socialMode] = useState(() => new URLSearchParams(window.location.search).get("social"));
+  const [termsPreviewRequested] = useState(() => new URLSearchParams(window.location.search).get("terms") === "preview");
   useEffect(() => { if (socialMode) window.history.replaceState(null, "", window.location.pathname); }, [socialMode]);
   const [routeId, setRouteId] = useState(null),
     [roomId, setRoomId] = useState(null),
     [teamActivity, setTeamActivity] = useState(null),
     [supportTab, setSupportTab] = useState("NOTICE");
 
-  const [page, setPage] = useState(socialMode === "consent" ? "signup" : socialMode === "error" ? "login" : "home"),
+  const [page, setPage] = useState(termsPreviewRequested ? "terms" : socialMode === "consent" ? "signup" : socialMode === "error" ? "login" : "home"),
     [user, setUser] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
@@ -186,7 +187,7 @@ function App() {
       setError(e.message);
     }
   };
-  const auth = page === "login" || page === "signup" || page === "recovery";
+  const auth = page === "login" || page === "signup" || page === "recovery" || page === "terms";
   return (
     <>
       <header>
@@ -352,7 +353,9 @@ function App() {
           </div>
         )}
         {auth ? (
-          page === "recovery" ? (
+          page === "terms" ? (
+            <TermsPreview onClose={() => { window.history.replaceState(null, "", window.location.pathname); go("home"); }} />
+          ) : page === "recovery" ? (
             <Recovery go={go} />
           ) : (
             <Auth
