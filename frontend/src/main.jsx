@@ -1546,11 +1546,11 @@ function MatchFeedback({ score, item, open }) {
       {!value && (
         <>
           <span>이 물건이 내 물건인가요?</span>
-          <button className="outline" onClick={() => send("CORRECT")}>
+          <button type="button" className="outline" onClick={() => send("CORRECT")}>
             <Check size={14} /> 내 물건 맞아요
           </button>
-          <button className="text-button" onClick={() => send("WRONG")}>
-            아니에요
+          <button type="button" className="outline match-feedback-no" onClick={() => send("WRONG")}>
+            <X size={14} /> 아니에요
           </button>
         </>
       )}
