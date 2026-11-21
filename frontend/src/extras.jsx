@@ -236,10 +236,10 @@ function useSaves(user) {
       (r.data || []).some((x) => x.kind === kind && x.targetId === id),
   };
 }
-export function MarketFull({ items, user, refresh, login, chat, initialId }) {
+export function MarketFull({ items, user, refresh, login, chat, initialId, startCreate = false }) {
   const [selected, setSelected] = useState(initialId || null),
     [edit, setEdit] = useState(false),
-    [create, setCreate] = useState(false),
+    [create, setCreate] = useState(startCreate),
     [q, setQ] = useState(""),
     [cat, setCat] = useState(""),
     [message, setMessage] = useState("");
@@ -764,8 +764,9 @@ export function TeamsFull({
   refresh,
   activity,
   initialId,
+  startCreate = false,
 }) {
-  const [create, setCreate] = useState(!!activity),
+  const [create, setCreate] = useState(!!activity || startCreate),
     [selected, setSelected] = useState(initialId || null),
     [roles, setRoles] = useState([""]),
     [msg, setMsg] = useState(""),
@@ -1427,6 +1428,15 @@ export function SettingsFull({ user, onUser, logout, inquiries }) {
                 />
               </label>
             ))}
+            <div className="settings-privacy">
+              <h3>프로필 공개 설정</h3>
+              <label className="toggle-row">
+                프로필 숨기기
+                <input type="checkbox" checked={prefs.profileHidden ?? false}
+                  onChange={(e) => setPrefs({ ...prefs, profileHidden: e.target.checked })} />
+              </label>
+              <p className="caption">켜면 다른 사용자에게 보이는 중고거래 판매자 이름과 프로필 사진을 숨겨요. 내 계정 화면은 그대로 표시됩니다.</p>
+            </div>
             <button
               className="primary"
               onClick={() => submit("/preferences", prefs, true)}
