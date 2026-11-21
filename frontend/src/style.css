@@ -2075,3 +2075,12 @@ button.product {
   .market-category-editors { grid-template-columns: 1fr; }
   .header-write-list { right: 0; width: 205px; }
 }
+
+@media (max-width: 650px) {
+  .header-actions .header-write .small { display: inline-flex; padding: 7px 9px; white-space: nowrap; font-size: 12px; }
+}
+@media (max-width: 440px) {
+  header .top-search { display: none; }
+  .header-actions { margin-left: auto; }
+}
+.header-write .write-chevron.open { transform: rotate(90deg); }
