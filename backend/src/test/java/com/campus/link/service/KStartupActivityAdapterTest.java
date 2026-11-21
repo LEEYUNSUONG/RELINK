@@ -29,6 +29,29 @@ class KStartupActivityAdapterTest {
     }
 
     @Test
+    void carriesStructuredDetailsAndApplicationLinkWithoutInventingPoster() throws Exception {
+        var raw = json.readTree("""
+          {"data":[{
+            "pbanc_sn":179411,"biz_pbanc_nm":"AI 활용 콘텐츠 아이디어 캠프",
+            "pbanc_rcpt_bgng_dt":"20991110","pbanc_rcpt_end_dt":"20991123",
+            "detl_pg_url":"https://www.k-startup.go.kr/notice",
+            "biz_aply_url":"https://forms.example.com/apply",
+            "aply_trgt_ctnt":"지역 청년 15명",
+            "supt_ctnt":"교육 무료, 실습 제공",
+            "aply_mthd_onli_rcpt_istc":"온라인 신청",
+            "prch_cnpl_no":"1533-4260",
+            "pbanc_ctnt":"아이디어 발굴 캠프 참가자 모집"
+          }]}
+        """);
+        var result = KStartupActivityAdapter.normalize(raw, json).path("items").get(0);
+        assertThat(result.path("startDate").asText()).isEqualTo("2099-11-10");
+        assertThat(result.path("applicationUrl").asText()).isEqualTo("https://forms.example.com/apply");
+        assertThat(result.has("imageUrl")).isFalse();
+        var sections = json.readTree(result.path("detailsJson").asText());
+        assertThat(sections.toString()).contains("지원 내용", "교육 무료", "온라인 신청", "1533-4260");
+    }
+
+    @Test
     void ignoresExpiredRecordsOrMissingSecureOriginalLink() throws Exception {
         var raw = json.readTree("""
           {"data":[
