@@ -19,7 +19,7 @@ class RankInput(BaseModel):
 
 def register_routes(app):
     @app.post('/classify')
-    def classify(image: UploadFile=File(...), categories: str=Form(...), colors: str=Form(...)):
+    def classify(image: UploadFile=File(...), categories: str=Form(...), colors: str=Form(...), recommend_models: bool=Form(False)):
         from classifying import ranked
         try:
             groups = [json.loads(categories), json.loads(colors)]
@@ -34,11 +34,16 @@ def register_routes(app):
                 vector = m.encode_image(encoded(image))
                 category_rows = ranked(groups[0], m.encode_labels(tuple('A photo of ' + x['prompt'] + '.' for x in groups[0])), vector)
                 color_rows = ranked(groups[1], m.encode_labels(tuple('A photo of an object whose main color is ' + x['prompt'] + '.' for x in groups[1])), vector)
-            c, color = category_rows[0], color_rows[0]
+                c, color = category_rows[0], color_rows[0]
+                model_rows = []
+                if recommend_models is True:
+                    from product_models import suggest_models
+                    model_rows = suggest_models(c['category'], c['subcategory'], m.encode_labels, vector)
             return dict(available=True, category=c['category'], subcategory=c['subcategory'],
                         color=color['subcategory'], categoryConfidence=c['confidence'], colorConfidence=color['confidence'],
                         categoryAlternatives=[dict(category=x['category'], subcategory=x['subcategory'], confidence=x['confidence']) for x in category_rows[1:3]],
                         colorAlternatives=[dict(color=x['subcategory'], confidence=x['confidence']) for x in color_rows[1:3]],
+                        modelCandidates=model_rows, modelConfirmationRequired=bool(model_rows),
                         model='google/siglip2-base-patch16-224', calibrated=False,
                         message='사진으로 분류와 색상을 자동 입력했어요. 관련성 점수는 정확도나 확률이 아니며, 다른 물건이나 배경색을 인식할 수 있으니 확인 후 수정해주세요.')
         except (ValueError, TypeError, KeyError) as e:
