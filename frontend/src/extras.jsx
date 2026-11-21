@@ -770,6 +770,19 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
     [type, setType] = useState("전체"),
     [recommended, setRecommended] = useState(false),
     [msg, setMsg] = useState("");
+  const [registrationPreview, setRegistrationPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  useEffect(() => {
+    if (!detail?.id) return;
+    let cancelled = false;
+    setRegistrationPreview(null);
+    setPreviewLoading(true);
+    api("/opportunities/" + detail.id + "/registration-preview")
+      .then((data) => { if (!cancelled) setRegistrationPreview(data); })
+      .catch(() => { if (!cancelled) setRegistrationPreview(null); })
+      .finally(() => { if (!cancelled) setPreviewLoading(false); });
+    return () => { cancelled = true; };
+  }, [detail?.id]);
   const saves = useSaves(user),
     rec = useLoad(user && recommended ? "/recommendations" : null, [
       user?.interests,
@@ -789,7 +802,10 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
         [i.field, i.skills, i.summary].join(" ").includes(cat)) &&
       [i.title, i.summary].join(" ").includes(q),
   );
-  const detailSections = parseActivitySections(detail?.detailsJson);
+  const detailSections = registrationPreview?.available && registrationPreview.sections?.length
+    ? registrationPreview.sections : parseActivitySections(detail?.detailsJson);
+  const detailPoster = registrationPreview?.posterUrl || detail?.imageUrl;
+  const registrationUrl = registrationPreview?.formUrl || detail?.applicationUrl;
   return (
     <>
       {detail ? (
@@ -830,12 +846,12 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
               <small>공식 공고에서 가져온 내용이에요. 마감 시간과 상세 자격은 접수 페이지에서 다시 확인해 주세요.</small>
             </div>
 
-            {detail.imageUrl && (
+            {detailPoster && (
               <div className="activity-poster-wrap">
                 <h2 className="activity-detail-heading">모집 포스터</h2>
                 <img
                   className="activity-poster"
-                  src={detail.imageUrl}
+                  src={detailPoster}
                   alt={detail.title + " 모집 포스터"}
                   loading="lazy"
                   referrerPolicy="no-referrer"
@@ -843,6 +859,13 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
               </div>
             )}
             <h2 className="activity-detail-heading">상세 모집 안내</h2>
+            {previewLoading && <p className="activity-preview-loading">공개 접수 페이지의 상세 안내를 불러오는 중…</p>}
+            {registrationPreview?.available && (
+              <div className="activity-registration-intro">
+                <span>접수 페이지에서 확인한 내용</span>
+                {registrationPreview.lead && <p>{registrationPreview.lead}</p>}
+              </div>
+            )}
             {detailSections.length > 0 ? (
               <div className="activity-sections">
                 {detailSections.map((section, index) => (
@@ -855,7 +878,7 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
             ) : (
               <div className="activity-no-details">
                 <p className="description activity-full-description">{detail.summary}</p>
-                <small>이 공고는 API에 별도 상세 항목이 제공되지 않았어요. 전체 일정·교육 장소·혜택·포스터는 공식 신청 페이지를 확인해 주세요.</small>
+                <small>공개 접수 페이지에서 더 자세한 정보를 가져오지 못했어요. 일정·장소·혜택은 주최기관의 원문에서 확인해 주세요.</small>
               </div>
             )}
             <div className="activity-source-notice">
@@ -880,24 +903,24 @@ export function ActivitiesFull({ items, user, login, createTeam, initialId }) {
                 <Bookmark size={17} />
                 {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
               </button>
-              {detail.applicationUrl?.startsWith("https://") && (
-                <a
-                  className="primary link-button"
-                  href={detail.applicationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  접수하러 가기
-                </a>
-              )}
               {detail.sourceUrl?.startsWith("https://") && (
                 <a
-                  className={detail.applicationUrl ? "outline link-button" : "primary link-button"}
+                  className="primary link-button"
                   href={detail.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  공식 공고 원문 보기
+                  공식 안내 · 지원
+                </a>
+              )}
+              {registrationUrl?.startsWith("https://") && registrationUrl !== detail.sourceUrl && (
+                <a
+                  className="outline link-button"
+                  href={registrationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  접수하러 가기
                 </a>
               )}
               <button
