@@ -507,6 +507,11 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
               ))}
               {!detail.data.reviews.length && <p>아직 후기가 없어요.</p>}
             </section>
+          </>
+        )}
+        {!p && <Empty />}
+      </>
+    );
   const keyword = q.trim().toLocaleLowerCase("ko-KR");
   const shown = items.filter((product) => {
     const parts = (product.category || "").split(/\s*\/\s*/);
@@ -621,10 +626,6 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
         </section>
       )}
     </div>
-  );
-}
-shown.length && <Empty />}
-    </>
   );
 }
 function ProductForm(props) {
