@@ -129,10 +129,10 @@ export default function ProductEditor({ initial, cancel, done, Photo, fallbackCa
       <div className="market-form-row">
         <b>카테고리 *</b>
         <div className="market-category-editors">
-          <label><span>대분류</span><EditablePicker label="상품 대분류" value={top} required maxLength={50}
+          <label><span>대분류</span><EditablePicker label="상품 대분류" value={top} required maxLength={45}
             options={Object.keys(catalog)} placeholder="직접 입력하거나 목록에서 선택"
             onChange={(value) => { manual.current++; setTop(value); setSub(""); }}/></label>
-          <label><span>상세 분류</span><EditablePicker label="상품 상세 분류" value={sub} required maxLength={50}
+          <label><span>상세 분류</span><EditablePicker label="상품 상세 분류" value={sub} required maxLength={45}
             options={catalog[top] || []} placeholder="예: 청바지, 후드티"
             onChange={(value) => { manual.current++; setSub(value); }}/></label>
         </div>
