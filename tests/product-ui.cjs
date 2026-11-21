@@ -9,7 +9,7 @@ let resolveAI,aiCalls=0,saved;
 w.fetch=async(url,opts={})=>{
  if(url==='/api/market-codes')return {ok:true,status:200,json:async()=>catalog};
  if(url==='/api/csrf')return {ok:true,status:200,json:async()=>({headerName:'X-CSRF-TOKEN',token:'test'})};
- if(url==='/api/ai/classify-product'){aiCalls++;return new Promise(resolve=>{resolveAI=()=>resolve({ok:true,status:200,json:async()=>({available:true,category:'디지털·가전',subcategory:'이어폰',color:'보라색',categoryAlternatives:[{category:'도서·문구',subcategory:'필통'}]})});});}
+ if(url==='/api/ai/classify-product'){aiCalls++;return new Promise(resolve=>{resolveAI=()=>resolve({ok:true,status:200,json:async()=>({available:true,category:'디지털·가전',subcategory:'이어폰',color:'보라색',modelCandidates:[{name:'삼성 갤럭시 버즈2 프로'},{name:'삼성 갤럭시 버즈2'},{name:'애플 에어팟 프로'}],categoryAlternatives:[{category:'도서·문구',subcategory:'필통'}]})});});}
  if(url.startsWith('/api/products')){saved=JSON.parse(opts.body);return {ok:true,status:200,json:async()=>({id:1,...saved})};}
  throw Error('Unexpected request '+url);
 };
@@ -32,6 +32,10 @@ function input(selector,value){const el=w.document.querySelector(selector);ok(el
  ok(w.document.querySelector('[name=title]').value==='보라색 이어폰','AI fills a title from color/category');
  ok(w.document.querySelectorAll('.market-title-suggestions button').length===2,'two grounded title suggestions');
  await click('이어폰 판매');ok(w.document.querySelector('[name=title]').value==='이어폰 판매','suggestion fills title');
+ ok(w.document.body.textContent.includes('AI 브랜드·모델 후보'),'model choices visible only for supported family');
+ await click('1순위 후보 · 삼성 갤럭시 버즈2 프로');
+ ok(w.document.querySelector('[name=title]').value==='삼성 갤럭시 버즈2 프로 보라색','confirmed model updates the title');
+ ok(w.document.querySelector('[aria-pressed=true]')?.textContent.includes('삼성 갤럭시 버즈2 프로'),'chosen model visibly selected');
  const toggle=w.document.querySelector('[role=switch]');toggle.click();await delay();const calls=aiCalls;
  await click('사진 추가 테스트');ok(aiCalls===calls,'AI off suppresses classification');
  const ship=[...w.document.querySelectorAll('label')].find(x=>x.textContent.trim()==='택배').querySelector('input');ship.click();await delay();
