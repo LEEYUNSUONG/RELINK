@@ -2380,3 +2380,170 @@ button.product {
 .market-complete-action p { margin: 0; font-size: 12px; }
 .market-complete-action small { line-height: 1.5; }
 @media (max-width: 700px) { .market-model-check { margin-left: 0; padding: 13px; } }
+
+/* Product detail: navigate all uploaded photos from the main viewer. */
+.market-gallery-main {
+  position: relative;
+  isolation: isolate;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f1f6f4;
+}
+.market-gallery-main > .thumb {
+  display: block;
+}
+.market-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid #dce7e4;
+  border-radius: 50%;
+  color: #28483f;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 4px 16px #142c431b;
+  transition: background .2s, box-shadow .2s, scale .2s;
+}
+.market-gallery-arrow:hover {
+  background: #fff;
+  box-shadow: 0 5px 18px #142c4333;
+  scale: 1.05;
+}
+.market-gallery-arrow.prev { left: 13px; }
+.market-gallery-arrow.next { right: 13px; }
+.market-gallery-count {
+  position: absolute;
+  bottom: 13px;
+  right: 14px;
+  padding: 6px 12px;
+  border-radius: 30px;
+  color: #fff;
+  background: #17332dbd;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.market-thumbnails button { transition: border-color .15s, box-shadow .15s; }
+.market-thumbnails button[aria-pressed="true"] { border-color: #12a66c; box-shadow: 0 0 0 2px #bcead4; }
+
+/* A full service footer, with authentic links and no invented business details. */
+.site-footer {
+  display: block;
+  position: relative;
+  margin: 50px -30px -26px;
+  padding: 42px clamp(22px, 4vw, 62px) 25px;
+  border-top: 1px solid #d9e7e1;
+  background: linear-gradient(135deg, #f1f7f4 0%, #f0f4f8 58%, #f4f7f9 100%);
+  color: #233d4e;
+  font-size: 13px;
+}
+.site-footer span { margin-left: 0; font-size: inherit; color: inherit; }
+.site-footer p { color: #708492; font-size: 12px; line-height: 1.9; }
+.site-footer-top {
+  display: grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr);
+  gap: 40px;
+  align-items: stretch;
+  padding-bottom: 32px;
+}
+.site-footer-overline {
+  display: block;
+  color: #26866e !important;
+  font-size: 11px !important;
+  font-weight: 800;
+  letter-spacing: .17em;
+  margin: 0 0 12px !important;
+}
+.site-footer-intro h2 { margin: 0 0 12px; font-size: clamp(20px, 2.3vw, 27px); line-height: 1.45; letter-spacing: -.05em; }
+.site-footer-intro p { margin-bottom: 0; max-width: 570px; }
+.site-footer-help {
+  background: #fff;
+  border: 1px solid #dce8e5;
+  border-radius: 15px;
+  padding: 23px 25px;
+  box-shadow: 0 8px 22px #38594c0b;
+}
+.site-footer-help-label { display: inline-flex; gap: 8px; align-items: center; font-weight: 800; font-size: 11px !important; color: #25886d !important; }
+.site-footer-help h3 { font-size: 17px; letter-spacing: -.025em; margin: 13px 0 5px; }
+.site-footer-help p { margin: 0 0 16px; }
+.site-footer-help-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.site-footer-help-actions button { padding: 10px 14px; font-size: 12px; font-weight: 700; }
+.site-footer-primary { background: #25876a; color: #fff; }
+.site-footer-primary:hover { background: #176e57; }
+.site-footer-secondary { background: #f8fbfa; color: #315e50; border: 1px solid #dbe7e2; }
+.site-footer-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 23px;
+  padding: 30px 0;
+  border-top: 1px solid #dce5e8;
+  border-bottom: 1px solid #dce5e8;
+}
+.site-footer-links section { min-width: 0; }
+.site-footer-links h3 {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 14px;
+  color: #233c4b; font-size: 13px; font-weight: 800;
+}
+.site-footer-links section > button {
+  display: flex;
+  width: fit-content;
+  padding: 4px 0;
+  justify-content: flex-start;
+  text-align: left;
+  color: #687d8a;
+  font-size: 12px;
+}
+.site-footer-links section > button:hover {
+  background: transparent;
+  color: #178368;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.site-footer-links section > p { margin: 8px 0 0; max-width: 245px; font-size: 11px; }
+.site-footer-safety {
+  padding: 13px 15px;
+  background: #e8f4ed;
+  border: 1px solid #d5e9dd;
+  border-radius: 12px;
+}
+.site-footer-safety h3 { color: #24775c; }
+.site-footer-safety p { margin: 0 0 9px; }
+.site-footer-safety button { color: #176c55 !important; font-weight: 800; }
+.site-footer-bottom { display: grid; grid-template-columns: 1fr auto; gap: 10px 22px; padding-top: 22px; align-items: center; }
+.site-footer-brandline { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #237b61; }
+.site-footer-brandline strong { font-size: 14px; letter-spacing: -.02em; }
+.site-footer-brandline span { font-size: 11px !important; color: #78919a !important; margin-left: 7px !important; }
+.site-footer-bottom > p { margin: 0; max-width: 950px; font-size: 11px; }
+.site-footer-top-button {
+  grid-column: 2; grid-row: 1 / span 2;
+  border: 1px solid #d6e2e0;
+  background: #fff;
+  color: #4d6f65;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.site-footer-top-button:hover { background: #e6f3ec; }
+@media (max-width: 1200px) { .site-footer { margin-left: -22px; margin-right: -22px; margin-bottom: -22px; } }
+@media (max-width: 900px) {
+  .site-footer-top { grid-template-columns: 1fr; gap: 20px; }
+  .site-footer-links { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px; }
+}
+@media (max-width: 650px) {
+  .market-gallery-arrow { width: 36px; height: 36px; }
+  .market-gallery-arrow.prev { left: 8px; }
+  .market-gallery-arrow.next { right: 8px; }
+  .site-footer { padding: 30px 20px 22px; margin: 35px -16px -16px; }
+  .site-footer-help { padding: 18px; }
+  .site-footer-links { gap: 22px 12px; }
+  .site-footer-bottom { grid-template-columns: 1fr; }
+  .site-footer-top-button { grid-column: 1; grid-row: auto; justify-self: start; }
+  .site-footer-desktop-break { display: none; }
+}
