@@ -71,6 +71,13 @@ const activityCats = {
 };
 function App() {
   const [socialMode] = useState(() => new URLSearchParams(window.location.search).get("social"));
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem("relink-theme") === "dark"; } catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    try { localStorage.setItem("relink-theme", darkMode ? "dark" : "light"); } catch {}
+  }, [darkMode]);
   const [termsPreviewRequested] = useState(() => new URLSearchParams(window.location.search).get("terms") === "preview");
   useEffect(() => { if (socialMode) window.history.replaceState(null, "", window.location.pathname); }, [socialMode]);
   const [routeId, setRouteId] = useState(null),
@@ -220,6 +227,7 @@ function App() {
             Campus Link<small>같은 캠퍼스, 더 가까운 하루</small>
           </span>
         </button>
+        <button type="button" className="theme-toggle" onClick={() => setDarkMode(v => !v)} aria-label={darkMode ? "라이트 모드로 전환" : "다크 모드로 전환"}>{darkMode ? "☀️ 라이트" : "🌙 다크"}</button>
         {!auth && (
           <>
             {user?.university && (
