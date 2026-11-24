@@ -4,6 +4,10 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
 @Entity @Data @NoArgsConstructor public class LostItem {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
  Long userId; String type; String title; String category; String subcategory; String location; String building; String color;
+ /** Map pin in WGS84 degrees. Null for legacy posts and unknown locations. */
+ Double latitude; Double longitude;
+ /** Optional text describing the exact spot, independent from the general item description. */
+ @Column(length=200) String locationDetail;
  /** Lost: latest possible date (or the exact date). Found: the date it was found. */
  LocalDate itemDate;
  boolean dateUncertain=false; boolean locationUncertain=false;
@@ -30,3 +34,4 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
  @JsonProperty("imageUrl") public String visibleImageUrl(){return photoHidden()?null:imageUrl;}
  @JsonProperty("hiddenFeatures") public String visibleHiddenFeatures(){return "OWNER".equals(viewer)?hiddenFeatures:null;}
 }
+

@@ -40,8 +40,15 @@ public final class MatchExplainer {
   reasons.add(new Reason("name","물건명",m.getItemScore(),w[0],nl,"물건명 "+q(lost.getTitle())+" ↔ "+q(found.getTitle())+": "+measure+" "+Math.round(name*100)+"/100 · "+textWord(nl)+".",brief("물건명",nl)));
 
   String pl,pt,pb;
+  Double distance=MatchScorer.distanceMeters(lost,found);
   boolean alt=MatchScorer.altBuildings(lost).stream().anyMatch(b->b.equals(found.getBuilding()));
   if(lost.isLocationUncertain()){pl="UNKNOWN";pt="분실 장소를 몰라 추천 점수에서 제외했어요.";pb="장소 미확인";}
+  else if(distance!=null){
+   int points=MatchScorer.distancePoints(distance);
+   pl=points==20?"STRONG":points>0?"GOOD":"NONE";
+   pt="두 좌표 간 직선거리 약 "+Math.round(distance)+"m · 거리 점수 "+points+"/20점이에요.";
+   pb="거리 약 "+Math.round(distance)+"m";
+  }
   else if(place>=.99){pl="STRONG";pt="같은 장소예요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="같은 장소";}
   else if(place>0&&alt&&!Objects.equals(lost.getBuilding(),found.getBuilding())){pl="GOOD";pt="분실 후보 장소로 적은 "+found.getBuilding()+"에서 습득됐어요.";pb="후보 장소 일치";}
   else if(place>0){pl="GOOD";pt="같은 건물"+(found.getBuilding()==null||found.getBuilding().isBlank()?"":"("+found.getBuilding()+")")+"이지만 층이나 위치가 달라요 ("+lost.getLocation()+" ↔ "+found.getLocation()+").";pb="같은 건물";}
@@ -66,6 +73,12 @@ public final class MatchExplainer {
   String del=textLevel(desc,aiText);
   reasons.add(new Reason("description","특이사항",m.getDescriptionScore(),w[5],del,"특이사항 설명의 "+measure+" "+Math.round(desc*100)+"/100 · "+textWord(del)+".",brief("특이사항",del)));
 
+  boolean detailed=lost.getLocationDetail()!=null&&!lost.getLocationDetail().isBlank()&&found.getLocationDetail()!=null&&!found.getLocationDetail().isBlank();
+  boolean sameDetail=m.getLocationDetailScore()>0;
+  reasons.add(new Reason("locationDetail","장소 세부사항",m.getLocationDetailScore(),5,!detailed?"UNKNOWN":sameDetail?"STRONG":"NONE",
+    !detailed?"양쪽 모두 장소 세부사항을 입력한 경우에만 비교해요.":sameDetail?"양쪽에 적힌 장소 세부사항이 일치해 5점을 추가했어요.":"장소 세부사항이 서로 달라 추가 점수는 없어요.",
+    sameDetail?"장소 세부사항 일치":!detailed?"세부사항 미입력":"세부사항 차이"));
+
   // Summary: up to three strongest reasons, plus the weakest ones as a caution.
   var strong=reasons.stream().filter(r->r.level.equals("STRONG")).sorted(Comparator.comparingDouble((Reason r)->-r.max)).limit(3).map(Reason::brief).toList();
   var weak=reasons.stream().filter(r->r.level.equals("NONE")).sorted(Comparator.comparingDouble((Reason r)->-r.max)).map(Reason::label).toList();
@@ -87,3 +100,4 @@ public final class MatchExplainer {
   return t.length()>250?t.substring(0,249)+"…":t;
  }
 }
+

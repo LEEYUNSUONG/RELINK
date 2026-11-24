@@ -780,6 +780,11 @@ textarea {
   margin: auto;
   padding: 34px;
 }
+.location-picker { display: grid; gap: 10px; margin: 8px 0 16px; }
+.location-search { display: flex; gap: 8px; }
+.location-search input { flex: 1; min-width: 0; }
+.location-picker-map { width: 100%; height: 310px; min-height: 250px; border: 1px solid var(--line); border-radius: 10px; z-index: 0; background: #e9efeb; }
+.location-picker-selected { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px; }
 .upload-box {
   height: 290px;
   border: 1px dashed #b9d4c7;
@@ -3200,4 +3205,5 @@ button.product {
   .market-product-description { padding: 16px; }
   .market-product-facts { grid-template-columns: 1fr; }
 }
+
 

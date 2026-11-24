@@ -13,7 +13,7 @@ class MatchExplainerTest {
   var l=item("LOST","에어팟 프로","학술정보관 2층","학술정보관","흰색","이어폰",d);
   var f=item("FOUND","무선 이어폰","학술정보관 1층","학술정보관","아이보리","이어폰",d.plusDays(1));
   var e=MatchExplainer.explain(m(.9,.7,1-1/30.,1,0,.8),l,f);
-  assertEquals("MEDIUM",e.grade());assertEquals(6,e.reasons().size());
+  assertEquals("MEDIUM",e.grade());assertEquals(7,e.reasons().size());
   var place=e.reasons().get(1);assertEquals("GOOD",place.level());assertTrue(place.text().contains("같은 건물(학술정보관)"),place.text());
   assertTrue(e.reasons().get(2).text().startsWith("분실 다음 날 습득"));
   assertTrue(e.reasons().get(4).text().contains("흰색 ↔ 아이보리"));
@@ -45,3 +45,4 @@ class MatchExplainerTest {
   assertTrue(e.summary().endsWith("(AI 연결 없이 규칙 기반으로 계산)"));
  }
 }
+

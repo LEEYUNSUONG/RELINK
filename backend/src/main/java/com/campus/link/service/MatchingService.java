@@ -89,10 +89,11 @@ import java.util.concurrent.*;
   var scored=new ArrayList<MatchResult>();
   for(var c:candidates){
    var comp=aiText.containsKey(c)?c.rule.withText(aiText.get(c)[0],aiText.get(c)[1]):c.rule;
-   double total=comp.total(weights);double rank=MatchPolicy.rank(comp,weights,c.lost,photo.get(c));if(rank<config.getSaveThreshold())continue;
+   double detailBonus=MatchScorer.locationDetailBonus(c.lost,c.found);
+   double total=comp.total(weights)+detailBonus;double rank=MatchPolicy.rank(comp,weights,c.lost,photo.get(c),detailBonus);if(rank<config.getSaveThreshold())continue;
    var v=comp.values();var m=new MatchResult();m.setLostId(c.lost.getId());m.setFoundId(c.found.getId());
    m.setItemScore(v[0]*weights[0]);m.setLocationScore(v[1]*weights[1]);m.setDateScore(v[2]*weights[2]);m.setCategoryScore(v[3]*weights[3]);m.setColorScore(v[4]*weights[4]);m.setDescriptionScore(v[5]*weights[5]);
-   m.setTotalScore(total);m.setRankingScore(rank);m.setNotificationEligible(MatchPolicy.notify(comp,c.lost,photo.get(c),rank,config.getNotifyThreshold()));m.setDateUncertain(c.lost.isDateUncertain());m.setLocationUncertain(c.lost.isLocationUncertain());m.setImageScore(photo.get(c));m.setScoringEngine(engine);m.setModelVersion(modelVersion);m.setWeights(config.weightsText());
+   m.setTotalScore(total);m.setLocationDetailScore(detailBonus);m.setRankingScore(rank);m.setNotificationEligible(MatchPolicy.notify(comp,c.lost,photo.get(c),rank,config.getNotifyThreshold()));m.setDateUncertain(c.lost.isDateUncertain());m.setLocationUncertain(c.lost.isLocationUncertain());m.setImageScore(photo.get(c));m.setScoringEngine(engine);m.setModelVersion(modelVersion);m.setWeights(config.weightsText());
    m.setAiMessage(MatchExplainer.explain(m,c.lost,c.found).summary());scored.add(m);
   }
   final String usedEngine=engine;
@@ -133,3 +134,4 @@ import java.util.concurrent.*;
  }
  @Scheduled(cron="0 0 4 * * *",zone="Asia/Seoul") public void nightly(){for(var i:items.findByStatus("ACTIVE"))matchLater(i.getId());}
 }
+

@@ -21,7 +21,8 @@ import java.time.*; import java.util.*;
  @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,String code,boolean termsAccepted,boolean privacyAccepted){}
  public record Login(@NotBlank String username,@NotBlank String password){}
  public record ItemInput(@NotBlank @Pattern(regexp="LOST|FOUND") String type,@NotBlank @Size(max=100) String title,
- @NotBlank @Size(max=100) String category,@Size(max=100) String subcategory,@Size(max=100) String location,@Size(max=100) String building,
+ @NotBlank @Size(max=100) String category,@Size(max=100) String subcategory,@Size(max=200) String location,@Size(max=100) String building,
+ @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,@DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,@Size(max=200) String locationDetail,
  @NotBlank @Size(max=50) String color,@PastOrPresent(message="오늘 이후 날짜는 선택할 수 없습니다.") LocalDate itemDate,
  @NotBlank @Size(max=3000) String description,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]+\\.jpg$",message="사진을 다시 업로드해주세요.") String imageUrl,
  @Size(max=1000) String hiddenFeatures,@Size(max=200) String verificationQuestion,
@@ -63,7 +64,7 @@ import java.time.*; import java.util.*;
  @GetMapping("/lost/{id}") public LostItem detail(@PathVariable Long id,Authentication a){var i=item(id);if("DELETED".equals(i.getStatus()))throw new FieldError("id","삭제된 게시글입니다.",404);return claims.view(i,claims.viewerId(a));}
  @PostMapping("/lost") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
  public LostItem register(@Valid @RequestBody ItemInput b,Authentication a){
-  boolean duplicate=lost.findAll().stream().anyMatch(i->i.getUserId().equals(uid(a))&&i.getType().equals(b.type)&&i.getTitle().equals(b.title)&&Objects.equals(i.getItemDate(),b.itemDate)&&Objects.equals(i.getLocation(),b.location)&&"ACTIVE".equals(i.getStatus()));
+  boolean duplicate=lost.findAll().stream().anyMatch(i->i.getUserId().equals(uid(a))&&i.getType().equals(b.type)&&i.getTitle().equals(b.title)&&Objects.equals(i.getItemDate(),b.itemDate)&&Objects.equals(i.getLocation(),b.location)&&Objects.equals(i.getLatitude(),b.latitude)&&Objects.equals(i.getLongitude(),b.longitude)&&"ACTIVE".equals(i.getStatus()));
   if(duplicate)throw new FieldError("title","같은 물건을 이미 등록했어요. 기존 게시글을 확인해주세요.",409);
   var i=new LostItem();i.setUserId(uid(a));fillItem(i,b);
   i.setMatchingStatus("PENDING");i.setMatchingMessage("비슷한 물건을 찾고 있어요…");
@@ -76,7 +77,8 @@ import java.time.*; import java.util.*;
   boolean du=Boolean.TRUE.equals(b.dateUncertain),lu=Boolean.TRUE.equals(b.locationUncertain);
   if("FOUND".equals(b.type)&&(du||lu))throw new FieldError("itemDate","습득 날짜와 장소는 확인한 정보로 입력해주세요.");
   if(!du&&b.itemDate==null)throw new FieldError("itemDate","날짜를 입력하거나 분실 날짜 모름을 선택해주세요.");
-  if(!lu&&(b.location==null||b.location.isBlank()))throw new FieldError("location","장소를 입력하거나 분실 장소 모름을 선택해주세요.");
+  if((b.latitude==null)!=(b.longitude==null))throw new FieldError("latitude","위도와 경도를 함께 선택해주세요.");
+  if(!lu&&(b.location==null||b.location.isBlank())&&b.latitude==null)throw new FieldError("location","장소 또는 지도 좌표를 선택해주세요.");
   if(b.itemDateFrom!=null&&(du||b.itemDate==null))throw new FieldError("itemDateFrom","날짜 모름과 추정 기간은 함께 사용할 수 없습니다.");
   i.setDateUncertain(du);i.setLocationUncertain(lu);
 
@@ -87,7 +89,7 @@ import java.time.*; import java.util.*;
   if(alts.stream().anyMatch(x->!codes.validPlace(x)))throw new FieldError("altBuildings","목록에 있는 장소를 선택해주세요.");
   if(b.itemDateFrom!=null&&(b.itemDateFrom.isAfter(b.itemDate)||b.itemDateFrom.isBefore(b.itemDate.minusDays(30))))throw new FieldError("itemDateFrom","시작일은 분실일 이전 30일 이내로 선택해주세요.");
   i.setItemDateFrom(null);i.setAltBuildings(null);i.setHiddenFeatures(null);i.setVerificationQuestion(null);
-  i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(lu?null:b.location);i.setBuilding(lu?null:b.building);i.setColor(b.color);i.setItemDate(du?null:b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);
+  i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(lu?null:(b.location==null||b.location.isBlank()?"지도에서 선택한 위치":b.location));i.setBuilding(lu?null:b.building);i.setLatitude(lu?null:b.latitude);i.setLongitude(lu?null:b.longitude);i.setLocationDetail(lu?null:blank(b.locationDetail));i.setColor(b.color);i.setItemDate(du?null:b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);
   if("FOUND".equals(b.type)){i.setHiddenFeatures(blank(b.hiddenFeatures));i.setVerificationQuestion(blank(b.verificationQuestion));}
   else{if(b.itemDateFrom!=null&&b.itemDateFrom.isBefore(b.itemDate))i.setItemDateFrom(b.itemDateFrom);if(!alts.isEmpty())i.setAltBuildings(String.join(",",alts));}
  }
@@ -114,4 +116,5 @@ import java.time.*; import java.util.*;
  public record Apply(@NotBlank String role,@Size(max=2000) String introduction){}
  @PostMapping("/teams/{id}/apply") public TeamMember apply(@PathVariable Long id,@Valid @RequestBody Apply b,Authentication a){var t=teams.findById(id).orElseThrow();if(!"RECRUITING".equals(t.getStatus())||(t.getDeadline()!=null&&t.getDeadline().isBefore(LocalDate.now())))throw new FieldError("role","모집이 마감됐습니다.");if(t.getLeaderId().equals(uid(a)))throw new FieldError("role","본인 팀에는 지원할 수 없습니다.");if(!Arrays.asList(t.getRoles().split("\\|" )).contains(b.role))throw new FieldError("role","등록된 모집 역할을 선택해주세요.");if(members.findAll().stream().anyMatch(m->m.getTeamId().equals(id)&&m.getUserId().equals(uid(a))))throw new FieldError("role","이미 지원한 팀입니다.",409);var m=new TeamMember();m.setTeamId(id);m.setUserId(uid(a));m.setSelectedRole(b.role);m.setIntroduction(b.introduction);return members.save(m);}
 }
+
 

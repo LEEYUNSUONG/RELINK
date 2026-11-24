@@ -34,10 +34,31 @@ public final class MatchScorer {
  static final Pattern FLOOR=Pattern.compile("(지하|b)?\\s*(\\d+)\\s*층",Pattern.CASE_INSENSITIVE);
  public static Integer floor(String location){if(location==null)return null;var m=FLOOR.matcher(location);if(!m.find())return null;int f=Integer.parseInt(m.group(2));return m.group(1)==null?f:-f;}
  static String building(LostItem i){if(i.getBuilding()!=null&&!i.getBuilding().isBlank())return i.getBuilding().trim();String l=i.getLocation()==null?"":i.getLocation().trim();int sp=l.indexOf(' ');return sp<0?l:l.substring(0,sp);}
+ /** Great-circle distance in meters. Used only when both posts have a map pin. */
+ public static Double distanceMeters(LostItem a,LostItem b){
+  if(a.getLatitude()==null||a.getLongitude()==null||b.getLatitude()==null||b.getLongitude()==null)return null;
+  double la=Math.toRadians(a.getLatitude()),lb=Math.toRadians(b.getLatitude());
+  double dlat=lb-la,dlon=Math.toRadians(b.getLongitude()-a.getLongitude());
+  double h=Math.pow(Math.sin(dlat/2),2)+Math.cos(la)*Math.cos(lb)*Math.pow(Math.sin(dlon/2),2);
+  return 6371000*2*Math.asin(Math.min(1,Math.sqrt(Math.max(0,h))));
+ }
+ /** Score bands: <=100m:20; <=150m:15; <=200m:10; <=300m:5; >300m:0. */
+ public static int distancePoints(double meters){return meters<=100?20:meters<=150?15:meters<=200?10:meters<=300?5:0;}
+ /** Additional 5 points only if both people typed the same nonempty location detail. */
+ public static double locationDetailBonus(LostItem a,LostItem b){
+  if(a.isLocationUncertain()||b.isLocationUncertain())return 0;
+  String x=norm(a.getLocationDetail()),y=norm(b.getLocationDetail());
+  return !x.isEmpty()&&x.equals(y)?5:0;
+ }
  public static List<String> altBuildings(LostItem i){if(i.getAltBuildings()==null||i.getAltBuildings().isBlank())return List.of();return Arrays.stream(i.getAltBuildings().split(",")).map(String::trim).filter(s->!s.isBlank()).toList();}
  /** Same place (same building and floor, or same address) 1.0, same building 0.6, a lost post's alternative building 0.6, else 0. */
  public static double place(LostItem lost,LostItem found){
   if(lost.isLocationUncertain())return 0;
+  Double distance=distanceMeters(lost,found);
+  if(distance!=null)return distancePoints(distance)/20.0;
+  // Never equate two placeholder labels ("지도에서 선택한 위치") if a map pin is missing.
+  if((lost.getLatitude()!=null||found.getLatitude()!=null)&&
+     (lost.getBuilding()==null||lost.getBuilding().isBlank()||found.getBuilding()==null||found.getBuilding().isBlank()))return 0;
   String lb=building(lost),fb=building(found);
   if(!lb.isBlank()&&norm(lb).equals(norm(fb))){
    if(norm(lost.getLocation()).equals(norm(found.getLocation())))return 1;
@@ -73,3 +94,4 @@ public final class MatchScorer {
   return Optional.of(new Components(name(lost.getTitle(),found.getTitle()),place(lost,found),lost.isDateUncertain()?0:date(d.getAsLong()),category(lost,found),color(lost.getColor(),found.getColor(),colorGroups),overlap(lost.getDescription(),found.getDescription())));
  }
 }
+

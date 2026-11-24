@@ -7,6 +7,9 @@ public final class MatchPolicy {
  private MatchPolicy(){}
  public static final double PHOTO_WEIGHT=.25;
  public static double rank(MatchScorer.Components c,int[] weights,LostItem lost,Double imageScore){
+  return rank(c,weights,lost,imageScore,0);
+ }
+ public static double rank(MatchScorer.Components c,int[] weights,LostItem lost,Double imageScore,double detailBonus){
   var values=c.values();double sum=0,available=0;
   for(int k=0;k<6;k++){
    if(k==1&&lost.isLocationUncertain()||k==2&&lost.isDateUncertain())continue;
@@ -18,7 +21,7 @@ public final class MatchPolicy {
    double visual=Math.max(0,Math.min(100,(imageScore-50)*2));
    base=(1-PHOTO_WEIGHT)*base+PHOTO_WEIGHT*visual;
   }
-  return Math.round(Math.max(0,Math.min(100,base))*100)/100.0;
+  return Math.round(Math.max(0,Math.min(105,base+detailBonus))*100)/100.0;
  }
  public static boolean notify(MatchScorer.Components c,LostItem lost,Double image,double rank,int threshold){
   if(rank<threshold)return false;
@@ -32,3 +35,4 @@ public final class MatchPolicy {
   return text||photo;
  }
 }
+
