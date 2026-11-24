@@ -24,9 +24,12 @@ import {
   Menu,
   RefreshCw,
   Lock,
+  Shield,
 } from "lucide-react";
 import "./style.css";
 import { api, resetCsrf } from "./client";
+import { SocialEntry, SocialConsent, TermsConsent, TermsPreview } from "./SocialAuth";
+import UniversityPicker from "./UniversityPicker";
 import {
   Photo,
   SearchFull,
@@ -66,12 +69,15 @@ const activityCats = {
   "사회·문화": ["봉사", "환경", "문화·예술"],
 };
 function App() {
+  const [socialMode] = useState(() => new URLSearchParams(window.location.search).get("social"));
+  const [termsPreviewRequested] = useState(() => new URLSearchParams(window.location.search).get("terms") === "preview");
+  useEffect(() => { if (socialMode) window.history.replaceState(null, "", window.location.pathname); }, [socialMode]);
   const [routeId, setRouteId] = useState(null),
     [roomId, setRoomId] = useState(null),
     [teamActivity, setTeamActivity] = useState(null),
     [supportTab, setSupportTab] = useState("NOTICE");
 
-  const [page, setPage] = useState("home"),
+  const [page, setPage] = useState(termsPreviewRequested ? "terms" : socialMode === "consent" ? "signup" : socialMode === "error" ? "login" : "home"),
     [user, setUser] = useState(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
@@ -86,12 +92,24 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [writeOpen, setWriteOpen] = useState(false);
+  const [writeTarget, setWriteTarget] = useState(null);
+  const writeMenuRef = useRef(null);
+  useEffect(() => {
+    const outside = (event) => { if (!writeMenuRef.current?.contains(event.target)) setWriteOpen(false); };
+    const escape = (event) => { if (event.key === "Escape") setWriteOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, []);
   const go = (p) => {
     setError("");
     setRouteId(null);
     setTeamActivity(null);
     setDetail(null);
     setPage(p);
+    setWriteOpen(false);
+    setWriteTarget(null);
     window.scrollTo(0, 0);
   };
   const refresh = () => setVersion((v) => v + 1);
@@ -161,6 +179,13 @@ function App() {
       go("support");
     } else visit(parts[1], id);
   };
+  const compose = (target) => {
+    setWriteOpen(false);
+    if (!user) { go("login"); return; }
+    if (target === "LOST" || target === "FOUND") { setType(target); go("register"); return; }
+    go(target);
+    setWriteTarget(target);
+  };
   const protect = (p, t) => {
     if (!user) {
       go("login");
@@ -183,7 +208,8 @@ function App() {
       setError(e.message);
     }
   };
-  const auth = page === "login" || page === "signup" || page === "recovery";
+  const isRecovery = ["recovery", "recovery-find", "recovery-reset"].includes(page);
+  const auth = page === "login" || page === "signup" || isRecovery || page === "terms";
   return (
     <>
       <header>
@@ -235,19 +261,24 @@ function App() {
               </button>
               {user ? (
                 <button onClick={() => go("profile")}>
-                  <span className="avatar">{user.name?.slice(0, 1)}</span>
+                  <span className="avatar header-avatar">{user.profileImage ? <img src={user.profileImage} alt="내 프로필 사진" /> : user.name?.slice(0, 1)}</span>
                   {user.name}
                 </button>
               ) : (
                 <button onClick={() => go("login")}>로그인</button>
               )}
-              <button
-                className="primary small"
-                onClick={() => protect("register", "LOST")}
-              >
-                <Plus size={16} />
-                글쓰기
-              </button>
+              <div className="header-write" ref={writeMenuRef}>
+                <button type="button" className="primary small" aria-expanded={writeOpen} aria-haspopup="menu"
+                  onClick={() => user ? setWriteOpen((open) => !open) : go("login")}>
+                  <Plus size={16} /> 글쓰기 <ChevronRight size={14} className={writeOpen ? "write-chevron open" : "write-chevron"} />
+                </button>
+                {writeOpen && <div className="header-write-list" role="menu" aria-label="글쓰기 유형 선택">
+                  <button type="button" role="menuitem" onClick={() => compose("LOST")}>분실물 신고</button>
+                  <button type="button" role="menuitem" onClick={() => compose("FOUND")}>습득물 등록</button>
+                  <button type="button" role="menuitem" onClick={() => compose("market")}>중고거래 상품 등록</button>
+                  <button type="button" role="menuitem" onClick={() => compose("teams")}>팀 모집 글쓰기</button>
+                </div>}
+              </div>
             </div>
           </>
         )}
@@ -349,12 +380,15 @@ function App() {
           </div>
         )}
         {auth ? (
-          page === "recovery" ? (
-            <Recovery go={go} />
+          page === "terms" ? (
+            <TermsPreview onClose={() => { window.history.replaceState(null, "", window.location.pathname); go("home"); }} />
+          ) : isRecovery ? (
+            <Recovery key={page} initialMode={page === "recovery-find" ? "FIND" : "RESET"} go={go} />
           ) : (
             <Auth
               key={page}
               signup={page === "signup"}
+              socialMode={socialMode}
               go={go}
               onLogin={(u) => {
                 setUser(u);
@@ -522,7 +556,8 @@ function App() {
             )}
             {page === "market" && (
               <MarketFull
-                key={routeId || "market"}
+                key={(routeId || "market") + ":" + (writeTarget === "market" ? "compose" : "list")}
+                 startCreate={writeTarget === "market"}
                 initialId={routeId}
                 items={data.products}
                 user={user}
@@ -536,14 +571,17 @@ function App() {
                 key={routeId || "opps"}
                 initialId={routeId}
                 items={data.opps}
+                teams={data.teams}
                 user={user}
                 login={() => go("login")}
                 createTeam={createTeam}
+                viewTeam={(id) => visit("teams", id)}
               />
             )}
             {page === "teams" && (
               <TeamsFull
-                key={(teamActivity?.id || "") + ":" + (routeId || "")}
+                key={(teamActivity?.id || "") + ":" + (routeId || "") + ":" + (writeTarget === "teams" ? "compose" : "list")}
+                 startCreate={writeTarget === "teams"}
                 initialId={routeId}
                 activity={teamActivity}
                 items={data.teams}
@@ -660,10 +698,77 @@ function App() {
             )}
           </>
         )}
-        <footer>
-          <Sprout size={17} /> Campus Link{" "}
-          <span>같은 캠퍼스, 더 가까운 하루</span>
-        </footer>
+        {auth ? (
+          <footer>
+            <Sprout size={17} /> Campus Link{" "}
+            <span>같은 캠퍼스, 더 가까운 하루</span>
+          </footer>
+        ) : (
+          <footer className="site-footer">
+            <div className="site-footer-top">
+              <div className="site-footer-intro">
+                <span className="site-footer-overline">RELINK · CAMPUS LINK</span>
+                <h2>캠퍼스의 일상에<br />더 가까운 연결.</h2>
+                <p>
+                  필요한 물건을 나누고, 잃어버린 물건을 찾고,<br className="site-footer-desktop-break" />
+                  함께할 사람과 기회를 만나는 캠퍼스 생활 플랫폼입니다.
+                </p>
+              </div>
+              <div className="site-footer-help">
+                <span className="site-footer-help-label"><LifeBuoy size={18} /> CONTACT · 고객지원</span>
+                <h3>이용 중 도움이 필요하신가요?</h3>
+                <p>서비스 오류, 계정 문제, 게시물 신고 등 궁금한 내용을 남겨주세요.</p>
+                <div className="site-footer-help-actions">
+                  <button type="button" className="site-footer-primary" onClick={() => { setSupportTab("WRITE"); go("support"); }}>
+                    문의하기 <ArrowRight size={15} />
+                  </button>
+                  <button type="button" className="site-footer-secondary" onClick={() => { setSupportTab("FAQ"); go("support"); }}>
+                    자주 묻는 질문 <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="site-footer-links">
+              <section>
+                <h3>캠퍼스 서비스</h3>
+                <button type="button" onClick={() => go("market")}>중고거래</button>
+                <button type="button" onClick={() => go("lost")}>분실물 · 습득물</button>
+                <button type="button" onClick={() => go("opps")}>공모전 · 이벤트</button>
+                <button type="button" onClick={() => go("teams")}>팀 모집</button>
+              </section>
+              <section>
+                <h3>고객지원</h3>
+                <button type="button" onClick={() => { setSupportTab("NOTICE"); go("support"); }}>공지사항</button>
+                <button type="button" onClick={() => { setSupportTab("FAQ"); go("support"); }}>자주 묻는 질문</button>
+                <button type="button" onClick={() => { setSupportTab("WRITE"); go("support"); }}>1:1 문의하기</button>
+                {user && <button type="button" onClick={() => { setSupportTab("HISTORY"); go("support"); }}>내 문의 내역</button>}
+              </section>
+              <section>
+                <h3>안내 · 정책</h3>
+                <button type="button" onClick={() => go("terms")}>이용약관 · 개인정보 안내</button>
+                <p>현재 교내 프로젝트용 약관 초안을 확인할 수 있습니다.</p>
+              </section>
+              <section className="site-footer-safety">
+                <h3><Shield size={16} /> 안전한 캠퍼스 거래</h3>
+                <p>거래 전 물품의 상태와 가격을 확인하고, 의심스러운 게시물은 지원 메뉴로 알려주세요.</p>
+                <button type="button" onClick={() => { setSupportTab("WRITE"); go("support"); }}>
+                  신고 · 문의 접수 <ArrowRight size={14} />
+                </button>
+              </section>
+            </div>
+            <div className="site-footer-bottom">
+              <div className="site-footer-brandline">
+                <Sprout size={20} />
+                <strong>RELINK</strong>
+                <span>Campus Link · 같은 캠퍼스, 더 가까운 하루</span>
+              </div>
+              <p>RELINK는 캠퍼스 구성원들이 정보를 공유하는 프로젝트 서비스입니다. 게시물의 내용과 개인 간 거래 조건은 이용자가 직접 확인해주세요.</p>
+              <button type="button" className="site-footer-top-button" aria-label="페이지 맨 위로 이동" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                맨 위로 ↑
+              </button>
+            </div>
+          </footer>
+        )}
       </main>
     </>
   );
@@ -743,7 +848,7 @@ function Field({ label, error, children }) {
     </label>
   );
 }
-function Auth({ signup, go, onLogin }) {
+function Auth({ signup, socialMode, go, onLogin }) {
   const [config, setConfig] = useState({ emailVerificationRequired: false, emailEnabled: false });
   useEffect(() => {
     api("/public-config")
@@ -752,9 +857,11 @@ function Auth({ signup, go, onLogin }) {
   }, []);
 
   const [errors, setErrors] = useState({}),
-    [message, setMessage] = useState(""),
+    [message, setMessage] = useState(socialMode === "error" ? "간편 로그인 인증에 실패했어요. 다시 시도해주세요." : ""),
     [pending, setPending] = useState(false);
   const [signupEmail, setSignupEmail] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
   const [emailCodeSent, setEmailCodeSent] = useState(false);
   const [emailCodeMessage, setEmailCodeMessage] = useState("");
@@ -806,6 +913,7 @@ function Auth({ signup, go, onLogin }) {
       setPending(false);
     }
   };
+  if (socialMode === "consent") return <SocialConsent onLogin={onLogin} />;
   return (
     <div className="auth-card">
       <div className="auth-mark">
@@ -874,19 +982,25 @@ function Auth({ signup, go, onLogin }) {
             <input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="이메일로 받은 6자리 번호" minLength={6} maxLength={6} required />
           </Field>
         )}
+        {signup && (
+          <TermsConsent terms={terms} privacy={privacy} onTermsChange={setTerms} onPrivacyChange={setPrivacy} />
+        )}
         {message && (
           <p className="field-error" role="alert">
             {message}
           </p>
         )}
-        <button disabled={pending} className="primary full">
+        <button disabled={pending || (signup && (!terms || !privacy))} className="primary full">
           {pending ? "처리 중…" : signup ? "회원가입" : "로그인"}
         </button>
       </form>
+      <SocialEntry config={config} />
       {!signup && (
-        <button className="text-button" onClick={() => go("recovery")}>
-          아이디 찾기 · 비밀번호 재설정
-        </button>
+        <div className="auth-recovery-links" aria-label="계정 찾기">
+          <button type="button" onClick={() => go("recovery-find")}>아이디 찾기</button>
+          <span aria-hidden="true" className="auth-recovery-separator" />
+          <button type="button" onClick={() => go("recovery-reset")}>비밀번호 재설정</button>
+        </div>
       )}
       <div className="auth-switch">
         {signup ? "이미 회원이신가요?" : "아직 계정이 없으신가요?"}
@@ -1456,11 +1570,11 @@ function MatchFeedback({ score, item, open }) {
       {!value && (
         <>
           <span>이 물건이 내 물건인가요?</span>
-          <button className="outline" onClick={() => send("CORRECT")}>
+          <button type="button" className="outline" onClick={() => send("CORRECT")}>
             <Check size={14} /> 내 물건 맞아요
           </button>
-          <button className="text-button" onClick={() => send("WRONG")}>
-            아니에요
+          <button type="button" className="outline match-feedback-no" onClick={() => send("WRONG")}>
+            <X size={14} /> 아니에요
           </button>
         </>
       )}
@@ -1690,31 +1804,42 @@ function Product({ p, open }) {
     </button>
   );
 }
+function departmentInterestChoices(department) {
+  const text = department.trim();
+  if (!text) return [];
+  const groups = [
+    [/컴소|컴퓨터|소프트웨어|정보통신|정보보안|인공지능|데이터|전산|게임|IT|코딩/i, ["웹·앱", "프론트엔드", "백엔드", "AI", "게임 개발", "보안", "데이터 분석"]],
+    [/항공|관광|호텔|승무원|항공서비스/i, ["항공서비스", "관광", "호텔", "여행", "외국어", "고객서비스"]],
+    [/간호|간호학|보건|응급|물리치료|작업치료|치위생|임상병리|방사선|의료/i, ["보건의료", "간호", "환자 케어", "건강", "재활", "의료 봉사"]],
+    [/사회복지|복지|유아|아동|교육|특수교육|심리|상담/i, ["교육", "아동·청소년", "사회복지", "상담", "심리", "봉사"]],
+    [/건축|토목|실내건축|도시|조경/i, ["건축설계", "실내디자인", "도시계획", "친환경 건축", "CAD", "건설"]],
+    [/전기|전자|기계|자동차|반도체|로봇|메카트로닉스/i, ["회로·전자", "반도체", "로봇", "자동화", "설계", "제작"]],
+    [/경영|경제|회계|세무|금융|무역|유통|물류/i, ["경영", "마케팅", "회계", "금융", "창업", "무역·물류"]],
+    [/디자인|미술|시각|산업디자인|패션|의류/i, ["디자인", "일러스트", "패션", "브랜딩", "UX/UI", "콘텐츠"]],
+    [/영상|방송|미디어|콘텐츠|광고|사진|애니|웹툰/i, ["영상 제작", "콘텐츠 제작", "사진", "편집", "광고", "애니메이션"]],
+    [/뷰티|미용|헤어|메이크업|화장품|피부/i, ["헤어", "메이크업", "피부관리", "화장품", "뷰티 창업"]],
+    [/식품|조리|요리|외식|제과|제빵|영양/i, ["조리", "제과제빵", "푸드스타일링", "식품개발", "영양", "외식 창업"]],
+    [/체육|스포츠|운동|재활스포츠/i, ["스포츠", "운동 지도", "헬스", "체육교육", "스포츠 마케팅"]],
+    [/법|행정|경찰|소방|안전|군사/i, ["법률", "공공행정", "경찰", "안전", "정책", "공공기관"]],
+    [/음악|실용음악|연극|무용|공연/i, ["음악", "공연", "작곡", "무대", "예술기획"]],
+    [/외국어|영어|일본어|중국어|통번역|국문|문예|문학/i, ["언어", "통번역", "글쓰기", "문화교류", "교육"]],
+    [/농업|농생명|원예|동물|반려|수의|환경|생명/i, ["생명과학", "환경", "반려동물", "농업", "연구", "지속가능성"]],
+  ];
+  const group = groups.find(([pattern]) => pattern.test(text));
+  if (group) return group[1];
+  // Avoid inventing vague interests for departments without a reliable match.
+  return [];
+}
 function Profile({ user, setUser, logout, settings, items, open }) {
   const [profileImage, setProfileImage] = useState(user.profileImage || "");
+  const [university, setUniversity] = useState(user.university || "");
   const [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [department, setDepartment] = useState(user.department || ""),
     [interests, setInterests] = useState(
       (user.interests || "").split(",").filter(Boolean),
     );
-  const choices = /항공|관광|호텔|서비스/.test(department)
-    ? ["항공서비스", "관광", "호텔서비스", "외국어", "고객서비스"]
-    : /컴퓨터|소프트웨어|IT|정보|인공지능/.test(department)
-      ? ["IT", "프론트엔드", "백엔드", "AI", "데이터", "보안"]
-      : /간호|보건|의료|물리치료/.test(department)
-        ? ["보건", "의료", "간호", "건강", "봉사"]
-        : /디자인|미술|애니|영상/.test(department)
-          ? ["디자인", "영상", "일러스트", "사진", "콘텐츠"]
-          : /경영|경제|회계|유통/.test(department)
-            ? ["마케팅", "회계", "금융", "창업", "서비스기획"]
-            : /뷰티|미용|화장/.test(department)
-              ? ["메이크업", "헤어", "뷰티", "화장품", "콘텐츠"]
-              : /유아|교육|복지/.test(department)
-                ? ["교육", "아동", "복지", "봉사", "문화"]
-                : /기계|전기|전자|건축/.test(department)
-                  ? ["공학", "설계", "제작", "에너지", "로봇"]
-                  : ["기획", "디자인", "마케팅", "콘텐츠", "봉사", "창업"];
+  const choices = departmentInterestChoices(department);
   return (
     <>
       <Title
@@ -1760,18 +1885,14 @@ function Profile({ user, setUser, logout, settings, items, open }) {
             </div>
           </div>
           <Field label="프로필 사진">
-            <Photo value={profileImage} onChange={setProfileImage} />
+            <Photo value={profileImage} onChange={setProfileImage} deleteMode="corner" />
           </Field>
           <Field label="이름" error={errors.name}>
             <input name="name" defaultValue={user.name} maxLength={50} />
           </Field>
           <Field label="대학교 (선택)" error={errors.university}>
-            <input
-              name="university"
-              defaultValue={user.university || ""}
-              placeholder="예: 연성대학교"
-              maxLength={100}
-            />
+            <UniversityPicker value={university} onChange={setUniversity} />
+            <small className="caption">학교명 일부를 입력한 뒤 실제 학교를 목록에서 선택해주세요.</small>
           </Field>
           <Field label="학과 (선택)" error={errors.department}>
             <input
@@ -1785,6 +1906,7 @@ function Profile({ user, setUser, logout, settings, items, open }) {
               maxLength={100}
             />
           </Field>
+          {(choices.length > 0 || interests.length > 0) && (
           <Field label="관심 분야">
             <div className="chips">
               {[...new Set([...choices, ...interests])].map((c) => (
@@ -1805,6 +1927,7 @@ function Profile({ user, setUser, logout, settings, items, open }) {
               ))}
             </div>
           </Field>
+          )}
           <Field label="관심 분야 직접 추가">
             <input
               placeholder="분야를 입력하고 Enter"
@@ -1853,3 +1976,4 @@ function Profile({ user, setUser, logout, settings, items, open }) {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+
