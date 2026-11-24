@@ -454,12 +454,6 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                       <dt>카테고리</dt>
                       <dd>{p.category || "미입력"}</dd>
                     </div>
-                    {p.sizeText && (
-                      <div>
-                        <dt>사이즈</dt>
-                        <dd>{p.sizeText}</dd>
-                      </div>
-                    )}
                     <div>
                       <dt>거래 가능 방식</dt>
                       <dd>{p.shipping && p.directTrade ? "택배 · 직거래" : p.shipping ? "택배" : p.directTrade ? "직거래" : "판매자에게 확인"}</dd>
@@ -1021,6 +1015,30 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
                   {detail.skills && <div><dt>관련 역량</dt><dd>{detail.skills}</dd></div>}
                 </dl>
                 <div className="activity-detail-team-actions">
+                  {detail.sourceUrl?.startsWith("https://") && (
+                    <a className="primary link-button" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
+                      공식 안내 · 지원 <ChevronRight size={16} />
+                    </a>
+                  )}
+                  {registrationUrl?.startsWith("https://") && registrationUrl !== detail.sourceUrl && (
+                    <a className="outline link-button" href={registrationUrl} target="_blank" rel="noopener noreferrer">
+                      접수하러 가기 <ChevronRight size={16} />
+                    </a>
+                  )}
+                  <button
+                    className="outline"
+                    onClick={async () => {
+                      if (!user) { login(); return; }
+                      try {
+                        await saves.toggle("ACTIVITY", detail.id);
+                      } catch (e) {
+                        setMsg(e.message);
+                      }
+                    }}
+                  >
+                    <Bookmark size={17} />
+                    {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
+                  </button>
                   <button className="primary" onClick={() => (user ? createTeam(detail) : login())}>
                     <Plus size={17} />팀 등록
                   </button>
@@ -1090,32 +1108,6 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
                 <div className="activity-source-notice">
                   <Shield size={18} />
                   <p>공고 내용과 접수 일정은 변경될 수 있어요. 신청하기 전에 공식 안내에서 최종 확인해 주세요.</p>
-                </div>
-                <div className="activity-detail-footer-actions">
-                  <button
-                    className="outline"
-                    onClick={async () => {
-                      if (!user) { login(); return; }
-                      try {
-                        await saves.toggle("ACTIVITY", detail.id);
-                      } catch (e) {
-                        setMsg(e.message);
-                      }
-                    }}
-                  >
-                    <Bookmark size={17} />
-                    {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
-                  </button>
-                  {detail.sourceUrl?.startsWith("https://") && (
-                    <a className="primary link-button" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      공식 안내 · 지원 <ChevronRight size={16} />
-                    </a>
-                  )}
-                  {registrationUrl?.startsWith("https://") && registrationUrl !== detail.sourceUrl && (
-                    <a className="outline link-button" href={registrationUrl} target="_blank" rel="noopener noreferrer">
-                      접수하러 가기 <ChevronRight size={16} />
-                    </a>
-                  )}
                 </div>
               </div>
             ) : detailTab === "teams" ? (
@@ -1318,8 +1310,10 @@ export function TeamsFull({
     [selected, setSelected] = useState(initialId || null),
     [roles, setRoles] = useState([""]),
     [msg, setMsg] = useState(""),
-    [manage, setManage] = useState(false);
-  const t = items.find((t) => t.id === selected),
+    [manage, setManage] = useState(false),
+    [saving, setSaving] = useState(false),
+    [createdTeam, setCreatedTeam] = useState(null);
+  const t = items.find((team) => team.id === selected) || (createdTeam?.id === selected ? createdTeam : null),
     applications = useLoad(user ? "/applications" : null, [items]),
     applicants = useLoad(
       manage && selected ? "/teams/" + selected + "/applicants" : null,
@@ -1341,26 +1335,57 @@ export function TeamsFull({
         </Title>
         <form
           className="panel"
-          onSubmit={(e) => {
+          noValidate
+          onSubmit={async (e) => {
             e.preventDefault();
+            if (saving) return;
             const b = Object.fromEntries(new FormData(e.currentTarget));
-            action(async () => {
+            const normalizedRoles = [...new Set(roles.map((role) => role.trim()))].filter(Boolean);
+            if (!b.title?.trim() || !b.content?.trim()) {
+              setMsg("팀 이름과 소개를 입력해주세요.");
+              return;
+            }
+            if (!normalizedRoles.length || roles.some((role) => !role.trim())) {
+              setMsg("모집 역할을 하나 이상 입력하고 빈 역할 칸은 삭제해주세요.");
+              return;
+            }
+            if (normalizedRoles.some((role) => role.includes("|"))) {
+              setMsg("역할 이름에 | 문자는 사용할 수 없어요.");
+              return;
+            }
+            const recruitCount = Number(b.recruitCount);
+            if (!Number.isInteger(recruitCount) || recruitCount < 1 || recruitCount > 100) {
+              setMsg("모집 인원은 1~100명 사이로 입력해주세요.");
+              return;
+            }
+            setMsg("");
+            setSaving(true);
+            try {
               const saved = await api("/teams", {
                 method: "POST",
                 body: {
                   ...b,
+                  title: b.title.trim(),
+                  content: b.content.trim(),
                   deadline: b.deadline || null,
                   opportunityId: activity?.id || null,
-                  recruitCount: Number(b.recruitCount),
-                  roles,
+                  recruitCount,
+                  roles: normalizedRoles,
                 },
               });
-              refresh();
+              setCreatedTeam(saved);
               setSelected(saved.id);
               setCreate(false);
-            });
+              setMsg("팀 모집 글이 등록됐어요.");
+              refresh();
+            } catch (error) {
+              setMsg(error.message || "팀 등록에 실패했어요. 다시 시도해주세요.");
+            } finally {
+              setSaving(false);
+            }
           }}
         >
+          <Banner text={msg} />
           {activity && (
             <p className="badge purple">연결된 활동: {activity.title}</p>
           )}
@@ -1391,6 +1416,7 @@ export function TeamsFull({
             </Field>
           </div>
           <Field label="모집 역할">
+            <small>모집할 역할을 하나 이상 입력해주세요. 빈 역할 칸이 남으면 등록할 수 없어요.</small>
             {roles.map((r, i) => (
               <div className="role-row" key={i}>
                 <span>{i + 1}.</span>
@@ -1425,12 +1451,11 @@ export function TeamsFull({
             <Plus size={16} />
             역할 추가
           </button>
-          <Banner text={msg} />
           <div className="form-actions">
-            <button type="button" onClick={() => setCreate(false)}>
+            <button type="button" disabled={saving} onClick={() => setCreate(false)}>
               취소
             </button>
-            <button className="primary">팀 등록</button>
+            <button className="primary" disabled={saving}>{saving ? "팀 등록 중…" : "팀 등록"}</button>
           </div>
         </form>
       </>
@@ -2960,4 +2985,5 @@ export function CampusMap({ university }) {
     </section>
   );
 }
+
 
