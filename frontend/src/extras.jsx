@@ -2923,41 +2923,22 @@ export function SearchFull({ query, data, visit, open }) {
   );
 }
 export function CampusMap({ university }) {
-  const config = useLoad("/public-config");
   if (!university) return null;
+  const mapQuery = encodeURIComponent(university);
   return (
-    <section className="panel">
-      <h3>캠퍼스 지도</h3>
-      <p>{university}</p>
-      {config.data?.mapsEmbedKey ? (
-        <iframe
-          title={university + " 캠퍼스 지도"}
-          className="campus-map"
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          allowFullScreen
-          src={
-            "https://www.google.com/maps/embed/v1/place?key=" +
-            encodeURIComponent(config.data.mapsEmbedKey) +
-            "&q=" +
-            encodeURIComponent(university) +
-            "&language=ko"
-          }
-        />
-      ) : (
-        <div className="map-card">
-          <p>학교 위치를 확인해보세요.</p>
-          <a
-            href={
-              "https://map.naver.com/p/search/" + encodeURIComponent(university)
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            {university} 지도 열기
-          </a>
-        </div>
-      )}
+    <section className="panel campus-map-panel">
+      <div className="campus-map-heading">
+        <div><h3>캠퍼스 지도</h3><p>{university} 주변 위치를 확인해보세요.</p></div>
+        <a href={"https://map.naver.com/p/search/" + mapQuery} target="_blank" rel="noreferrer">네이버 지도 열기</a>
+      </div>
+      <iframe
+        title={university + " 캠퍼스 지도"}
+        className="campus-map"
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+        allowFullScreen
+        src={"https://maps.google.com/maps?q=" + mapQuery + "&output=embed"}
+      />
     </section>
   );
 }
