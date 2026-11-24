@@ -2409,43 +2409,30 @@ button.product {
 }
 
 /* Advisory image-to-model matches: the seller must confirm the exact model. */
+.market-images-row { margin-bottom: 11px; }
+.market-images-row .ai-suggestion { margin: 7px 0 0; padding: 10px 12px; gap: 6px; }
 .market-model-suggestions {
-  margin: -7px 0 24px 160px;
-  padding: 16px 18px;
+  margin: 0 0 13px 160px;
+  padding: 12px 16px;
   border: 1px solid #cce7dc;
   border-radius: 12px;
   background: linear-gradient(125deg, #f5fbf7, #f8fafc);
   display: grid;
-  gap: 11px;
+  gap: 7px;
 }
 .market-model-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 15px; }
 .market-model-heading b { color: #1b6b52; font-size: 13px; }
 .market-model-suggestions .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.market-model-suggestions .button-row button { background: #fff; border: 1px solid #d7e5e2; padding: 9px 12px; font-size: 12px; }
+.market-model-suggestions .button-row button { background: #fff; border: 1px solid #d7e5e2; padding: 8px 11px; font-size: 12px; }
 .market-model-suggestions .button-row button.selected { background: #def6e9; border-color: #10b66c; }
 .market-model-suggestions small { line-height: 1.6; }
 @media (max-width: 700px) {
   .market-model-suggestions { margin-left: 0; padding: 13px; }
 }
 
-/* Model numbers are exact identifiers, unlike photo similarity ranks. */
-.market-model-check {
-  margin: -7px 0 24px 160px; padding: 16px 18px;
-  border: 1px solid #dfe9ef; border-radius: 12px; background: #f9fbfc;
-  display: grid; gap: 11px;
-}
-.market-model-check > div:first-child { display: grid; gap: 4px; }
-.market-model-check b { font-size: 13px; color: #234a60; }
-.market-model-check small { line-height: 1.6; }
-.market-model-number-row { display: flex; gap: 9px; flex-wrap: wrap; }
-.market-model-number-row input { flex: 1 1 140px; min-width: 120px; }
-.market-model-number-row button { flex: 0 1 auto; }
-.market-model-detected { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; color: #237958; font-size: 12px; }
-.market-model-confirmed { color: #237958; font-weight: 600; }
 .market-complete-action { margin-top: 18px; padding: 16px; background: #f2f9f5; border: 1px solid #daebdf; border-radius: 10px; display: grid; justify-items: start; gap: 10px; }
 .market-complete-action p { margin: 0; font-size: 12px; }
 .market-complete-action small { line-height: 1.5; }
-@media (max-width: 700px) { .market-model-check { margin-left: 0; padding: 13px; } }
 
 /* Product detail: navigate all uploaded photos from the main viewer. */
 .market-gallery-main {
@@ -2961,8 +2948,9 @@ button.product {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.activity-detail-team-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 21px; }
-.activity-detail-team-actions button { padding: 11px 15px; font-weight: 700; }
+.activity-detail-team-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; }
+.activity-detail-team-actions > button,
+.activity-detail-team-actions > a { display: inline-flex; align-items: center; gap: 7px; padding: 10px 13px; font-weight: 700; font-size: 12px; }
 .activity-detail-team-hint { color: #718997; font-size: 11px; line-height: 1.7; margin: 12px 0 0; }
 .activity-detail-tabs {
   display: flex;
@@ -3000,9 +2988,6 @@ button.product {
 .activity-detail-section-heading h2 { font-size: 19px; margin: 0; color: #18384b; }
 .activity-detail-section-heading > span,
 .activity-detail-section-heading p { color: #80939d; font-size: 12px; margin: 6px 0 0; }
-.activity-detail-footer-actions { display: flex; flex-wrap: wrap; gap: 9px; padding-top: 3px; }
-.activity-detail-footer-actions a,
-.activity-detail-footer-actions button { display: inline-flex; align-items: center; gap: 7px; }
 .activity-related-team-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3107,12 +3092,12 @@ button.product {
   .activity-detail-hero-poster { max-width: 320px; }
 }
 @media (max-width: 640px) {
-  .activity-detail-team-actions button { flex: 1 1 100%; justify-content: center; }
+  .activity-detail-team-actions > button,
+  .activity-detail-team-actions > a { flex: 1 1 100%; justify-content: center; }
   .activity-detail-info-list > div { grid-template-columns: 83px minmax(0, 1fr); gap: 10px; }
   .activity-related-team-list { grid-template-columns: 1fr; }
   .activity-detail-tabs button { padding: 13px 12px; font-size: 12px; }
   .activity-detail-deadline { margin-left: 0; }
-  .activity-detail-footer-actions a, .activity-detail-footer-actions button { flex: 1 1 100%; justify-content: center; }
   .market-checkout-heading { padding: 22px 19px 16px; }
   .market-checkout-content { padding: 5px 19px 15px; }
   .market-checkout-footer { padding: 14px 19px 19px; }
