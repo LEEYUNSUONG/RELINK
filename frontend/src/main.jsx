@@ -25,6 +25,8 @@ import {
   RefreshCw,
   Lock,
   Shield,
+  Moon,
+  Sun,
 } from "lucide-react";
 import "./style.css";
 import LocationMapPicker from "./LocationMapPicker";
@@ -93,6 +95,16 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [theme, setTheme] = useState(() => localStorage.getItem("relink-theme") === "dark" ? "dark" : "light");
+  const [heroSlide, setHeroSlide] = useState(0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("relink-theme", theme);
+  }, [theme]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setHeroSlide((slide) => (slide + 1) % 4), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [writeOpen, setWriteOpen] = useState(false);
   const [writeTarget, setWriteTarget] = useState(null);
   const writeMenuRef = useRef(null);
@@ -246,6 +258,9 @@ function App() {
               />
             </form>
             <div className="header-actions">
+              <button className="theme-toggle" type="button" aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"} title={theme === "dark" ? "라이트 모드" : "다크 모드"} onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>
+                {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
               <button aria-label="저장 목록" onClick={() => protect("saved")}>
                 <Bookmark size={20} />
               </button>
@@ -402,24 +417,70 @@ function App() {
             {page === "home" && (
               <div className="home-layout">
                 <div>
-                  <section className="hero">
-                    <div>
-                      <span className="eyebrow">
-                        우리의 대학생활을 연결하다
-                      </span>
-                      <h1>
-                        더 편리한 대학생활,
-                        <br />
-                        Campus Link에서 시작하세요.
-                      </h1>
-                      <p>
-                        필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.
-                      </p>
-                      <button className="primary" onClick={() => go("lost")}>
-                        내 물건 찾으러 가기 <ArrowRight size={17} />
-                      </button>
+                  <section className={"hero hero-slider hero-slide-" + heroSlide} aria-roledescription="carousel" aria-label="Campus Link 주요 소식">
+                    <div className="hero-slide-content" key={heroSlide}>
+                      {heroSlide === 0 && (
+                        <>
+                          <div className="hero-copy">
+                            <span className="eyebrow">우리의 대학생활을 연결하다</span>
+                            <h1>더 편리한 대학생활,<br />Campus Link에서 시작하세요.</h1>
+                            <p>필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.</p>
+                            <button className="primary" onClick={() => go("lost")}>내 물건 찾으러 가기 <ArrowRight size={17} /></button>
+                          </div>
+                          <Campus />
+                        </>
+                      )}
+                      {heroSlide === 1 && (() => {
+                        const event = data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image);
+                        const image = event?.posterUrl || event?.imageUrl || event?.poster || event?.image;
+                        return (
+                          <>
+                            <div className="hero-copy">
+                              <span className="eyebrow">CAMPUS EVENTS & OPPORTUNITIES</span>
+                              <h1>{event?.title || "캠퍼스의 새로운 기회를 만나보세요"}</h1>
+                              <p>{event?.deadline ? "마감일 " + event.deadline : "교내 공모전과 다양한 행사 소식을 확인해 보세요."}</p>
+                              <button className="primary" onClick={() => event ? visit("opps", event.id) : go("opps")}>공모전·이벤트 확인하기 <ArrowRight size={17} /></button>
+                            </div>
+                            {image ? <img className="hero-event-image" src={image} alt={event?.title || "공모전 및 이벤트 포스터"} /> : <div className="hero-event-placeholder"><Trophy size={76} /><span>공모전 · 교내 행사</span></div>}
+                          </>
+                        );
+                      })()}
+                      {heroSlide === 2 && (() => {
+                        const team = data.teams[0];
+                        return (
+                          <>
+                            <div className="hero-copy">
+                              <span className="eyebrow">FIND YOUR TEAM</span>
+                              <h1>{team?.title || "좋은 아이디어, 함께할 팀원을 찾아요"}</h1>
+                              <p>{team ? "지금 올라온 팀 모집 글을 확인하고 함께할 동료를 만나보세요." : "프로젝트와 공모전을 함께할 캠퍼스 팀원을 찾아보세요."}</p>
+                              <button className="primary" onClick={() => team ? visit("teams", team.id) : go("teams")}>팀 모집 둘러보기 <ArrowRight size={17} /></button>
+                            </div>
+                            <div className="hero-feature-art hero-team-art"><Users size={76} /><span>함께 만드는 캠퍼스 프로젝트</span></div>
+                          </>
+                        );
+                      })()}
+                      {heroSlide === 3 && (() => {
+                        const product = data.products[0];
+                        return (
+                          <>
+                            <div className="hero-copy">
+                              <span className="eyebrow">CAMPUS MARKETPLACE</span>
+                              <h1>{product?.title || "필요한 물건은 나누고, 자원은 아껴요"}</h1>
+                              <p>{product?.price != null ? "등록 가격 " + Number(product.price).toLocaleString("ko-KR") + "원 · 캠퍼스 중고거래" : "우리 학교 구성원과 편리하게 중고 물품을 나눠보세요."}</p>
+                              <button className="primary" onClick={() => product ? visit("market", product.id) : go("market")}>중고거래 둘러보기 <ArrowRight size={17} /></button>
+                            </div>
+                            <div className="hero-feature-art hero-market-art"><ShoppingBag size={76} /><span>가까운 캠퍼스에서 안전하게 나눔</span></div>
+                          </>
+                        );
+                      })()}
                     </div>
-                    <Campus />
+                    <div className="hero-controls" aria-label="배너 탐색">
+                      <button type="button" className="hero-arrow" aria-label="이전 배너" onClick={() => setHeroSlide((s) => (s + 3) % 4)}>‹</button>
+                      {Array.from({ length: 4 }, (_, index) => (
+                        <button key={index} type="button" aria-label={["기본 소개 배너", "이벤트 배너", "팀 모집 배너", "중고거래 배너"][index]} className={"hero-dot " + (heroSlide === index ? "active" : "")} onClick={() => setHeroSlide(index)} />
+                      ))}
+                      <button type="button" className="hero-arrow" aria-label="다음 배너" onClick={() => setHeroSlide((s) => (s + 1) % 4)}>›</button>
+                    </div>
                   </section>
                   <div className="shortcuts">
                     {navs.slice(1, 5).map(([p, t, I]) => (
@@ -502,7 +563,6 @@ function App() {
                       </button>
                     ))}
                   </section>
-                  <CampusMap university={user?.university} />
                   <section className="panel mint">
                     <h3>물건을 찾는 새로운 방법</h3>
                     <p>
@@ -516,6 +576,7 @@ function App() {
                       분실물 신고하기 <ArrowRight size={16} />
                     </button>
                   </section>
+                  <CampusMap university={user?.university || "연성대학교"} />
                 </div>
               </div>
             )}
@@ -1025,6 +1086,7 @@ function ItemRow({ item: i, open }) {
         <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
           {i.type === "FOUND" ? "습득물" : "분실 신고"}
         </span>
+        {i.anonymous && <span className="badge muted">익명 게시글</span>}
         {i.status !== "ACTIVE" && statusLabel[i.status] && (
           <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{statusLabel[i.status]}</span>
         )}
@@ -1171,7 +1233,7 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
+const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "전달 완료", RESOLVED: "종료" };
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
@@ -1181,6 +1243,7 @@ function Register({ type, onDone, cancel, initial }) {
   const manualColor = useRef(0);
   const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
   const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
+  const [anonymous,setAnonymous]=useState(Boolean(initial?.anonymous));
   const [position, setPosition] = useState(initial?.latitude != null && initial?.longitude != null ? {latitude: Number(initial.latitude), longitude: Number(initial.longitude)} : null);
   const firstCat = codes.categories[0]?.name || "";
   const [category, setCategory] = useState(initial?.category || firstCat),
@@ -1270,6 +1333,7 @@ function Register({ type, onDone, cancel, initial }) {
       dateUncertain: type === "LOST" && dateUncertain,
       locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
+      anonymous,
       latitude: position?.latitude ?? null,
       longitude: position?.longitude ?? null,
       locationDetail: f.locationDetail?.trim() || null,
@@ -1328,6 +1392,7 @@ function Register({ type, onDone, cancel, initial }) {
         subtitle="사진을 올리면 AI가 분류와 색상을 자동 입력해요. 확인 후 자유롭게 수정해주세요."
       />
       <form ref={formRef} className="panel register-form" onSubmit={submit} onChange={touched} noValidate>
+        <label className="anonymous-option"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> <span><b>익명으로 게시하기</b><small>다른 이용자에게 작성자 정보 대신 익명 게시글로 표시돼요.</small></span></label>
         <div className="form-grid">
           <div>
             <Field label="물건 사진" error={errors.imageUrl}>
@@ -1665,6 +1730,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
           <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
             {i.type === "FOUND" ? "습득물" : "분실물"}
           </span>
+          {i.anonymous && <span className="badge muted">익명 게시글</span>}
           <h1>{i.title}</h1>
           <dl>
             {[
