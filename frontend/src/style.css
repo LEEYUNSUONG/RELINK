@@ -3450,3 +3450,105 @@ button.product {
   z-index: 1;
 }
 .hero.hero-slider > .hero-slide-content > .hero-copy { position: relative; }
+
+
+/* Unified dark surfaces for marketplace, lost-item details, chat and map. */
+:root[data-theme="dark"] .marketplace-page,
+:root[data-theme="dark"] .marketplace-hero,
+:root[data-theme="dark"] .marketplace-discover,
+:root[data-theme="dark"] .marketplace-empty,
+:root[data-theme="dark"] .marketplace-card,
+:root[data-theme="dark"] .marketplace-seller-card,
+:root[data-theme="dark"] .market-product-overview,
+:root[data-theme="dark"] .market-product-description,
+:root[data-theme="dark"] .market-product-facts,
+:root[data-theme="dark"] .marketplace-filterbar,
+:root[data-theme="dark"] .marketplace-results,
+:root[data-theme="dark"] .market-editor,
+:root[data-theme="dark"] .market-ai-banner,
+:root[data-theme="dark"] .market-purchase-dialog,
+:root[data-theme="dark"] .market-checkout-footer,
+:root[data-theme="dark"] .chat-layout,
+:root[data-theme="dark"] .conversation,
+:root[data-theme="dark"] .room-list,
+:root[data-theme="dark"] .detail-grid,
+:root[data-theme="dark"] .register-form,
+:root[data-theme="dark"] .map-card {
+  background-color: #1a2530;
+  color: #e6edf3;
+  border-color: #344250;
+}
+:root[data-theme="dark"] .marketplace-hero {
+  background: linear-gradient(112deg,#1b332f 0%,#1a2b32 55%,#1c3034 100%);
+}
+:root[data-theme="dark"] .marketplace-hero-features > div,
+:root[data-theme="dark"] .marketplace-quick-categories button,
+:root[data-theme="dark"] .marketplace-card,
+:root[data-theme="dark"] .marketplace-empty,
+:root[data-theme="dark"] .marketplace-sort select,
+:root[data-theme="dark"] .marketplace-search,
+:root[data-theme="dark"] .marketplace-card .product-art {
+  background: #202e39;
+  color: #dce7ed;
+  border-color: #3a4a57;
+}
+:root[data-theme="dark"] .marketplace-hero h3,
+:root[data-theme="dark"] .marketplace-section-label b,
+:root[data-theme="dark"] .marketplace-card h3,
+:root[data-theme="dark"] .marketplace-card strong,
+:root[data-theme="dark"] .marketplace-results-heading b,
+:root[data-theme="dark"] .marketplace-seller-card b,
+:root[data-theme="dark"] .market-product-overview h2,
+:root[data-theme="dark"] .market-product-overview h3 {
+  color: #edf4f7;
+}
+:root[data-theme="dark"] .marketplace-hero p,
+:root[data-theme="dark"] .marketplace-section-label small,
+:root[data-theme="dark"] .marketplace-item-category,
+:root[data-theme="dark"] .marketplace-card-meta,
+:root[data-theme="dark"] .marketplace-empty p,
+:root[data-theme="dark"] .marketplace-hero-features small {
+  color: #a8b8c3;
+}
+:root[data-theme="dark"] .marketplace-card .product-photo { background: #121b24; }
+:root[data-theme="dark"] .marketplace-card-meta,
+:root[data-theme="dark"] .marketplace-filterbar,
+:root[data-theme="dark"] .marketplace-empty-tips { border-color: #344250; }
+:root[data-theme="dark"] .marketplace-quick-categories button.selected {
+  background: #24483f; border-color: #3d806b; color: #a5e7ce;
+}
+:root[data-theme="dark"] .marketplace-quick-categories button span { color: #9aaab8; }
+:root[data-theme="dark"] .marketplace-search input,
+:root[data-theme="dark"] .marketplace-sort select,
+:root[data-theme="dark"] .marketplace-filterbar input,
+:root[data-theme="dark"] .marketplace-filterbar select {
+  color: #edf3f7; background: #121b24; border-color: #3b4a58;
+}
+:root[data-theme="dark"] .marketplace-sold-overlay { background: rgba(5,10,14,.72); color: #fff; }
+:root[data-theme="dark"] .messages { background: #121b24; }
+:root[data-theme="dark"] .bubble { background: #202e39; color: #e6edf3; border-color: #3a4a57; }
+:root[data-theme="dark"] .mine .bubble { background: #24483f; color: #e8fff5; border-color: #376c5a; }
+:root[data-theme="dark"] .room-list .selected { background: #24483f; color: #c7f2df; }
+:root[data-theme="dark"] .chat-heading { border-color: #344250; }
+:root[data-theme="dark"] .detail-grid dl,
+:root[data-theme="dark"] .detail-grid dt,
+:root[data-theme="dark"] .detail-grid dd,
+:root[data-theme="dark"] .detail-grid .caption { color: #d0dce3; }
+:root[data-theme="dark"] .item-row,
+:root[data-theme="dark"] .item-row:hover { background: #1a2530; color: #e6edf3; border-color: #344250; }
+:root[data-theme="dark"] .anonymous-option { background: #202e39; border-color: #3a4a57; color: #e6edf3; }
+.anonymous-option {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 18px;
+  padding: 13px 16px; border: 1px solid #dce8e5; border-radius: 10px;
+  background: #f7faf8; cursor: pointer;
+}
+.anonymous-option input { width: 18px; height: 18px; accent-color: var(--green); }
+.anonymous-option span { display: flex; flex-direction: column; gap: 3px; }
+.anonymous-option b { font-size: 13px; }
+.anonymous-option small { color: #7d9099; font-size: 11px; }
+.campus-map { width: 100%; min-height: 270px; border: 0; border-radius: 12px; display: block; }
+:root[data-theme="dark"] .campus-map { filter: saturate(.82) brightness(.88); }
+@media (max-width: 700px) {
+  .anonymous-option { align-items: flex-start; }
+  .campus-map { min-height: 230px; }
+}
