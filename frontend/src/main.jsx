@@ -27,6 +27,7 @@ import {
   Shield,
 } from "lucide-react";
 import "./style.css";
+import LocationMapPicker from "./LocationMapPicker";
 import { api, resetCsrf } from "./client";
 import { SocialEntry, SocialConsent, TermsConsent, TermsPreview } from "./SocialAuth";
 import UniversityPicker from "./UniversityPicker";
@@ -1180,6 +1181,7 @@ function Register({ type, onDone, cancel, initial }) {
   const manualColor = useRef(0);
   const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
   const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
+  const [position, setPosition] = useState(initial?.latitude != null && initial?.longitude != null ? {latitude: Number(initial.latitude), longitude: Number(initial.longitude)} : null);
   const firstCat = codes.categories[0]?.name || "";
   const [category, setCategory] = useState(initial?.category || firstCat),
     [subcategory, setSubcategory] = useState(initial?.subcategory || codes.categories[0]?.subs[0] || ""),
@@ -1204,7 +1206,7 @@ function Register({ type, onDone, cancel, initial }) {
       setSubcategory(codes.categories[0]?.subs[0] || "");
     }
   }, [codes]);
-  useEffect(() => {if(initial && formRef.current){for(const key of ["title","description","itemDate","itemDateFrom","hiddenFeatures","verificationQuestion","location"]){const el=formRef.current.elements.namedItem(key);if(el)el.value=key==="location"?(initial.location || "").replace(initial.building || "", "").trim():(initial[key] || "");}}}, [initial]);
+  useEffect(() => {if(initial && formRef.current){for(const key of ["title","description","itemDate","itemDateFrom","hiddenFeatures","verificationQuestion","locationDetail"]){const el=formRef.current.elements.namedItem(key);if(el)el.value=key==="locationDetail"?(initial.locationDetail ?? (initial.location || "").replace(initial.building || "", "").trim()):(initial[key] || "");}}}, [initial]);
   const touched = () => {
     revision.current++;
     setAnalysis("");
@@ -1268,14 +1270,17 @@ function Register({ type, onDone, cancel, initial }) {
       dateUncertain: type === "LOST" && dateUncertain,
       locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
-      location: [building, f.location?.trim()].filter(Boolean).join(" "),
+      latitude: position?.latitude ?? null,
+      longitude: position?.longitude ?? null,
+      locationDetail: f.locationDetail?.trim() || null,
+      location: [building, f.locationDetail?.trim()].filter(Boolean).join(" ") || (position ? "지도에서 선택한 위치" : ""),
     };
     if (type === "LOST") {
       b.altBuildings = alts.filter((x) => x && x !== building);
       if (!b.itemDateFrom) delete b.itemDateFrom;
     } else delete b.itemDateFrom;
     if(b.dateUncertain){b.itemDate=null;delete b.itemDateFrom;}
-    if(b.locationUncertain){b.location=null;b.building=null;b.altBuildings=[];}
+    if(b.locationUncertain){b.location=null;b.building=null;b.latitude=null;b.longitude=null;b.locationDetail=null;b.altBuildings=[];}
     return b;
   };
   const save = async (b) => {
@@ -1294,8 +1299,8 @@ function Register({ type, onDone, cancel, initial }) {
     setErrors({});
     setMessage("");
     const b = body();
-    if (!building && !(type === "LOST" && locationUncertain)) {
-      setErrors({ location: "장소를 선택해주세요." });
+    if (!building && !position && !(type === "LOST" && locationUncertain)) {
+      setErrors({ location: "장소를 선택하거나 지도에서 좌표를 찍어주세요." });
       return;
     }
     if(initial){await save(b);return;}
@@ -1463,8 +1468,13 @@ function Register({ type, onDone, cancel, initial }) {
                 ))}
               </select>
             </Field>
-            <Field label="상세주소 (선택)">
-              <input name="location" placeholder="예: 2층 205호 앞, 정문 옆 벤치" maxLength={80} />
+            {!locationUncertain && (
+              <Field label="지도 좌표 (위치를 클릭해 지정)" error={errors.latitude || errors.longitude}>
+                <LocationMapPicker latitude={position?.latitude} longitude={position?.longitude} onChange={(next) => { setPosition(next); touched(); }} />
+              </Field>
+            )}
+            <Field label="장소 세부사항 (선택 · 일치 시 +5점)" error={errors.locationDetail}>
+              <input name="locationDetail" placeholder="예: 2층 205호 앞, 정문 옆 벤치" maxLength={80} disabled={locationUncertain} />
             </Field>
             {type === "LOST" && (
               <Field label="다른 장소 후보 (선택, 최대 2곳)" error={errors.altBuildings}>
@@ -1661,6 +1671,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
               ["분류", i.category + " · " + i.subcategory],
               ["색상", i.color],
               ["장소", i.location],
+              ...(i.latitude != null && i.longitude != null ? [["지도 좌표", <a href={`https://www.openstreetmap.org/?mlat=${Number(i.latitude)}&mlon=${Number(i.longitude)}#map=18/${Number(i.latitude)}/${Number(i.longitude)}`} target="_blank" rel="noopener noreferrer">지도에서 선택 위치 보기</a>]] : []),
               ["날짜", i.itemDateFrom ? i.itemDateFrom + " ~ " + i.itemDate + " (추정 기간)" : i.itemDate],
               ...(i.altBuildings ? [["다른 장소 후보", i.altBuildings.split(",").join(", ")]] : []),
               ["상태", statusLabel[i.status] || i.status],
@@ -1704,7 +1715,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
         <>
           <Title
             text="비슷한 물건 추천"
-            subtitle="100점 기준 매칭 점수입니다. 카테고리·색상·장소·날짜는 코드표 규칙으로, 물건명·특이사항은 AI 의미 비교로 계산해요. 사진이 있으면 추천 점수에 25% 반영하며, 모르는 날짜·장소는 제외해 계산해요. 기본 점수와 추천 점수는 일치 확률이 아닙니다."
+            subtitle="최대 105점 매칭 점수입니다. 좌표가 있으면 거리(100m 이내 20점, 150m 15점, 200m 10점, 300m 5점)를 비교하고, 장소 세부사항이 일치하면 5점을 더해요. 사진이 있으면 기본 점수에 25% 반영하며, 점수는 일치 확률이 아닙니다."
           />
           {i.status === "ACTIVE" && <button className="outline" disabled={recalculating || loading} onClick={async () => {
             setRecalculating(true); setError("");
@@ -1717,14 +1728,14 @@ function Detail({ item: i, user, onResolve, back, open }) {
           {summary && matching !== "PENDING" && !(matches.length && summary.startsWith("비교할")) && (
             <p className="caption" role="status">{summary}</p>
           )}
-          <p className="caption">이름 25 · 장소 20 · 날짜 20 · 분류 15 · 색상 10 · 특이사항 10. 점수는 동일 물건일 확률이 아닙니다.</p>
+          <p className="caption">이름 25 · 거리 20 · 날짜 20 · 분류 15 · 색상 10 · 특이사항 10 · 장소 세부사항 +5. 총 105점.</p>
           {matches.map(({ item, score: s, explanation: why, canGiveFeedback }) => (
             <div className="match-card panel" key={s.id}>
               <ItemRow item={item} open={open} />
               <div className="score-total">
                 <strong>
                   {(s.rankingScore ?? s.totalScore).toFixed(1)}
-                  <small> 추천 점수 / 100점</small>
+                  <small> 추천 점수 / 105점</small>
                 </strong>
                 {why && <span className={"badge grade-" + why.grade.toLowerCase()}>{why.gradeLabel}</span>}
                 <span className="badge">{s.scoringEngine === "AI" ? "RELINK AI 매칭" : why ? "규칙 기반 점수" : "이전 버전 점수 · 재계산 필요"}</span>
@@ -1976,4 +1987,5 @@ function Profile({ user, setUser, logout, settings, items, open }) {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+
 
