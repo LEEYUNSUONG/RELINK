@@ -376,6 +376,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                       <ShoppingCart size={60} />
                     </div>
                   )}
+                  {p.status === "SOLD" && <span className="marketplace-sold-overlay" aria-label="판매완료">판매완료</span>}
                   {photos.length > 1 && (
                     <>
                       <button
@@ -430,6 +431,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
               </div>
               <div>
                 <span className="badge">{p.category}</span>
+                <span className={"marketplace-item-status detail-status " + (p.status === "SOLD" ? "sold" : p.status === "RESERVED" ? "reserved" : "")}>{p.status === "SOLD" ? "판매완료" : p.status === "RESERVED" ? "예약중" : "판매중"}</span>
                 <h1>{p.title}</h1>
                 <h2>{p.price.toLocaleString()}원</h2>
                 <section className="market-product-overview" aria-label="상품 설명">
@@ -846,6 +848,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                 <span className={"marketplace-item-status " + (product.status === "SOLD" ? "sold" : product.status === "RESERVED" ? "reserved" : "")}>
                   {product.status === "SOLD" ? "판매완료" : product.status === "RESERVED" ? "예약중" : "판매중"}
                 </span>
+                {product.status === "SOLD" && <span className="marketplace-sold-overlay" aria-label="판매완료">판매완료</span>}
               </div>
               <div className="marketplace-card-content">
                 <small className="marketplace-item-category">{product.category}</small>
@@ -2282,7 +2285,7 @@ function Handover({ claim, me, reload }) {
   const mineDone = me === "finder" ? claim.finderConfirmed : claim.claimantConfirmed;
   const otherDone = me === "finder" ? claim.claimantConfirmed : claim.finderConfirmed;
   if (claim.finderConfirmed && claim.claimantConfirmed)
-    return <p className="status-banner">반환 완료! 물건이 주인에게 돌아갔어요.</p>;
+    return <p className="status-banner">전달 완료! 물건이 주인에게 전달됐어요.</p>;
   return (
     <div className="handover">
       {mineDone ? (
@@ -2922,41 +2925,17 @@ export function SearchFull({ query, data, visit, open }) {
   );
 }
 export function CampusMap({ university }) {
-  const config = useLoad("/public-config");
   if (!university) return null;
+  const mapQuery = encodeURIComponent(university);
   return (
-    <section className="panel">
-      <h3>캠퍼스 지도</h3>
-      <p>{university}</p>
-      {config.data?.mapsEmbedKey ? (
-        <iframe
-          title={university + " 캠퍼스 지도"}
-          className="campus-map"
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          allowFullScreen
-          src={
-            "https://www.google.com/maps/embed/v1/place?key=" +
-            encodeURIComponent(config.data.mapsEmbedKey) +
-            "&q=" +
-            encodeURIComponent(university) +
-            "&language=ko"
-          }
-        />
-      ) : (
-        <div className="map-card">
-          <p>학교 위치를 확인해보세요.</p>
-          <a
-            href={
-              "https://map.naver.com/p/search/" + encodeURIComponent(university)
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            {university} 지도 열기
-          </a>
-        </div>
-      )}
+    <section className="panel campus-map-panel">
+      <div className="campus-map-heading">
+        <div><h3>캠퍼스 지도</h3><p>{university} 주변 위치를 확인해보세요.</p></div>
+        <a href={"https://map.naver.com/p/search/" + mapQuery} target="_blank" rel="noreferrer">네이버 지도 열기</a>
+      </div>
+      <iframe title={university + " 캠퍼스 지도"} className="campus-map" loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade" allowFullScreen
+        src={"https://maps.google.com/maps?q=" + mapQuery + "&output=embed"} />
     </section>
   );
 }
