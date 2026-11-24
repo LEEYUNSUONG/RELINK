@@ -1039,11 +1039,11 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
                     <Bookmark size={17} />
                     {saves.has("ACTIVITY", detail.id) ? "관심 저장됨" : "관심 저장"}
                   </button>
-                  <button className="primary" onClick={() => (user ? createTeam(detail) : login())}>
+                  <button className="outline" onClick={() => (user ? createTeam(detail) : login())}>
                     <Plus size={17} />팀 등록
                   </button>
                   <button className="outline" onClick={() => setDetailTab("teams")}>
-                    <Users size={17} />팀 모집 목록{relatedTeams.length ? " " + relatedTeams.length : ""}
+                    <Users size={17} />팀 모집 목록
                   </button>
                   <button className="outline" onClick={() => setDetailTab("inquiry")}>
                     <MessageCircle size={17} />운영자 문의
