@@ -81,8 +81,8 @@ import static com.campus.link.controller.ApiErrors.FieldError;
  }
 
  /** Scores labelled pairs with both engines without saving anything (tests/eval_matching.py). */
- public record EvalItem(String title,String category,String subcategory,String building,String location,String color,LocalDate itemDate,LocalDate itemDateFrom,String description,String altBuildings,String imageUrl,Boolean dateUncertain,Boolean locationUncertain){
-  LostItem toItem(String type,long id){var i=new LostItem();i.setImageUrl(imageUrl);i.setDateUncertain(Boolean.TRUE.equals(dateUncertain));i.setLocationUncertain(Boolean.TRUE.equals(locationUncertain));i.setAltBuildings(altBuildings);i.setId(id);i.setType(type);i.setTitle(title);i.setCategory(category);i.setSubcategory(subcategory);i.setBuilding(building);i.setLocation(location);i.setColor(color);i.setItemDate(itemDate);i.setItemDateFrom(itemDateFrom);i.setDescription(description);return i;}
+ public record EvalItem(String title,String category,String subcategory,String building,String location,String color,LocalDate itemDate,LocalDate itemDateFrom,String description,String altBuildings,String imageUrl,Boolean dateUncertain,Boolean locationUncertain,Double latitude,Double longitude,String locationDetail){
+  LostItem toItem(String type,long id){var i=new LostItem();i.setImageUrl(imageUrl);i.setDateUncertain(Boolean.TRUE.equals(dateUncertain));i.setLocationUncertain(Boolean.TRUE.equals(locationUncertain));i.setAltBuildings(altBuildings);i.setId(id);i.setType(type);i.setTitle(title);i.setCategory(category);i.setSubcategory(subcategory);i.setBuilding(building);i.setLocation(location);i.setLatitude(latitude);i.setLongitude(longitude);i.setLocationDetail(locationDetail);i.setColor(color);i.setItemDate(itemDate);i.setItemDateFrom(itemDateFrom);i.setDescription(description);return i;}
  }
  public record EvalPair(String id,boolean same,@NotNull EvalItem lost,@NotNull EvalItem found){}
  public record EvalInput(@NotNull @Size(max=200) List<@Valid EvalPair> pairs){}
@@ -93,13 +93,14 @@ import static com.campus.link.controller.ApiErrors.FieldError;
    var lost=p.lost.toItem("LOST",-1);var found=p.found.toItem("FOUND",-2);
    var rule=MatchScorer.score(lost,found,cfg.getMaxDays(),groups);
    var row=new LinkedHashMap<String,Object>();row.put("id",p.id);row.put("same",p.same);row.put("filtered",rule.isEmpty());
-   row.put("rule",rule.map(c->c.total(w)).orElse(0.0));
+   double bonus=MatchScorer.locationDetailBonus(lost,found);
+   row.put("rule",rule.map(c->c.total(w)+bonus).orElse(0.0));
    var legacy=p.lost.toItem("LOST",-1);legacy.setDateUncertain(false);legacy.setLocationUncertain(false);
    // The previous registration/matching pipeline required both date and location.
    var old=legacy.getItemDate()!=null&&legacy.getLocation()!=null&&!legacy.getLocation().isBlank()?MatchScorer.score(legacy,found,cfg.getMaxDays(),groups):Optional.<MatchScorer.Components>empty();
    row.put("legacyRule",old.map(c->c.total(w)).orElse(0.0));
-   row.put("ruleRank",rule.map(c->MatchPolicy.rank(c,w,lost,null)).orElse(0.0));
-   row.put("ruleAlert",rule.map(c->MatchPolicy.notify(c,lost,null,MatchPolicy.rank(c,w,lost,null),cfg.getNotifyThreshold())).orElse(false));
+   row.put("ruleRank",rule.map(c->MatchPolicy.rank(c,w,lost,null,bonus)).orElse(0.0));
+   row.put("ruleAlert",rule.map(c->MatchPolicy.notify(c,lost,null,MatchPolicy.rank(c,w,lost,null,bonus),cfg.getNotifyThreshold())).orElse(false));
    // Raw parts let the evaluation script sweep the AI calibration floor without re-running the model.
    rule.ifPresent(c->{row.put("ruleBase",c.withText(0,0).total(w));row.put("ruleName",c.name());row.put("ruleDescription",c.description());});
    if(rule.isPresent()&&aiOk)try{
@@ -109,8 +110,8 @@ import static com.campus.link.controller.ApiErrors.FieldError;
     var components=rule.get().withText(cfg.calibrate(n),cfg.calibrate(d));
     Double image=r.get("image_score") instanceof Number imageValue?imageValue.doubleValue():null;
     if(image!=null&&!Double.isFinite(image))image=null;
-    double rank=MatchPolicy.rank(components,w,lost,image);
-    row.put("ai",components.total(w));row.put("aiRank",rank);row.put("aiAlert",MatchPolicy.notify(components,lost,image,rank,cfg.getNotifyThreshold()));
+    double rank=MatchPolicy.rank(components,w,lost,image,bonus);
+    row.put("ai",components.total(w)+bonus);row.put("aiRank",rank);row.put("aiAlert",MatchPolicy.notify(components,lost,image,rank,cfg.getNotifyThreshold()));
     row.put("legacyAI",old.isEmpty()?0.0:old.get().withText(cfg.calibrate(n),cfg.calibrate(d)).total(w));
     if(image!=null)row.put("imageScore",image);
    }catch(Exception e){aiOk=false;}
@@ -120,3 +121,4 @@ import static com.campus.link.controller.ApiErrors.FieldError;
   return Map.of("aiAvailable",aiOk,"aiTextFloor",cfg.floor(),"weights",cfg.weightsText(),"notifyThreshold",cfg.getNotifyThreshold(),"saveThreshold",cfg.getSaveThreshold(),"rows",rows);
  }
 }
+
