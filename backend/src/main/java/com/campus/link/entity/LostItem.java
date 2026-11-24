@@ -3,7 +3,7 @@ import com.fasterxml.jackson.annotation.*;
 import jakarta.persistence.*; import lombok.*; import java.time.*;
 @Entity @Data @NoArgsConstructor public class LostItem {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
- Long userId; boolean anonymous=false; String type; String title; String category; String subcategory; String location; String building; String color;
+ @Getter(onMethod_=@JsonIgnore) Long userId; boolean anonymous=false; String type; String title; String category; String subcategory; String location; String building; String color;
  /** Lost: latest possible date (or the exact date). Found: the date it was found. */
  LocalDate itemDate;
  boolean dateUncertain=false; boolean locationUncertain=false;
@@ -26,6 +26,7 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
  @Transient @Getter(onMethod_=@JsonIgnore) @Setter(onMethod_=@JsonIgnore) String viewer;
  LocalDateTime createdAt=LocalDateTime.now();
 
+ @JsonProperty("userId") public Long visibleUserId(){return anonymous && !"OWNER".equals(viewer)?null:userId;}
  @JsonProperty("photoHidden") public boolean photoHidden(){return "FOUND".equals(type)&&imageUrl!=null&&!imageUrl.isBlank()&&viewer==null;}
  @JsonProperty("imageUrl") public String visibleImageUrl(){return photoHidden()?null:imageUrl;}
  @JsonProperty("hiddenFeatures") public String visibleHiddenFeatures(){return "OWNER".equals(viewer)?hiddenFeatures:null;}
