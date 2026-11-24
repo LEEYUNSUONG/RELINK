@@ -431,11 +431,11 @@ function App() {
                       <>
                         <div className="hero-copy">
                           <span className="eyebrow">CAMPUS EVENTS & OPPORTUNITIES</span>
-                          <h1>{data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image)?.title || "캠퍼스의 새로운 기회를 만나보세요"}</h1>
+                          <h1>{data.opps.find((o) => o.imageUrl)?.title || "캠퍼스의 새로운 기회를 만나보세요"}</h1>
                           <p>{data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image)?.deadline ? "마감일 " + data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image).deadline : "교내 공모전과 다양한 행사 소식을 확인해 보세요."}</p>
-                          <button className="primary" onClick={() => data.opps.length ? visit("opps", data.opps[0].id) : go("opps")}>공모전·이벤트 확인하기 <ArrowRight size={17} /></button>
+                          <button className="primary" onClick={() => data.opps.length ? visit("opps", (data.opps.find((o) => o.imageUrl) || data.opps[0]).id) : go("opps")}>공모전·이벤트 확인하기 <ArrowRight size={17} /></button>
                         </div>
-                        {(() => { const event = data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image); const src = event?.posterUrl || event?.imageUrl || event?.poster || event?.image; return src ? <img className="hero-event-image" src={src} alt={event?.title || "공모전 및 이벤트 포스터"} /> : <div className="hero-event-placeholder"><Trophy size={76} /><span>공모전 · 교내 행사</span></div>; })()}
+                        {(() => { const event = data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image); const src = event?.imageUrl; return src ? <img className="hero-event-image" src={src} alt={event?.title || "공모전 및 이벤트 포스터"} /> : <div className="hero-event-placeholder"><Trophy size={76} /><span>공모전 · 교내 행사</span></div>; })()}
                       </>
                     )}
                     <div className="hero-controls">
