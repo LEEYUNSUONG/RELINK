@@ -3192,3 +3192,72 @@ button.product {
 }
 
 
+
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e6edf3;
+  background: #101820;
+  --green: #58bd95;
+  --muted: #9aaab8;
+  --line: #2c3b46;
+}
+:root[data-theme="dark"] body { background: #101820; color: #e6edf3; }
+:root[data-theme="dark"] p { color: #aebbc6; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .dropdown,
+:root[data-theme="dark"] .room-list,
+:root[data-theme="dark"] .conversation,
+:root[data-theme="dark"] .bubble,
+:root[data-theme="dark"] .shortcuts button,
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background-color: #182630;
+  color: #e6edf3;
+  border-color: #344650;
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color: #91a2af; }
+:root[data-theme="dark"] button:hover { background: #263943; }
+:root[data-theme="dark"] .top-search,
+:root[data-theme="dark"] .messages,
+:root[data-theme="dark"] .filterbar,
+:root[data-theme="dark"] .room-list .selected { background: #1e303a; }
+:root[data-theme="dark"] .mine .bubble { background: #21483d; border-color: #326b58; }
+:root[data-theme="dark"] .bubble { background: #24343e; }
+:root[data-theme="dark"] .outline { background: #1c2b35; border-color: #40525d; color: #e6edf3; }
+:root[data-theme="dark"] .hero { background: linear-gradient(110deg, #1b3b35, #243b32); border-color: #315348; }
+:root[data-theme="dark"] .eyebrow { color: #8fd7b7; }
+:root[data-theme="dark"] .shortcuts button,
+:root[data-theme="dark"] .activity-row { border-color: #344650; }
+:root[data-theme="dark"] .sidebar-note,
+:root[data-theme="dark"] .site-footer,
+:root[data-theme="dark"] .site-footer-bottom { background: #15232c; color: #dce6ec; }
+.theme-toggle { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 22px; font-size: 12px; white-space: nowrap; }
+:root[data-theme="dark"] .theme-toggle { background: #243640; border-color: #42545f; color: #f1f5f7; }
+.chat-layout { border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px #163c2a0b; background: #fff; }
+.room-list { background: #fbfdfc; padding: 8px; }
+.room-list > button { border-radius: 10px; border: 0; margin: 3px 0; padding: 15px 13px; min-height: 62px; }
+.room-list .selected { background: #e5f4ed; color: #17664d; font-weight: 700; }
+.chat-heading { gap: 12px; flex-wrap: wrap; background: #fff; }
+.messages { height: min(58vh, 560px); min-height: 360px; background: #f4f8f6; }
+.bubble { max-width: min(76%, 560px); border-radius: 17px 17px 17px 5px; line-height: 1.65; box-shadow: 0 2px 7px #1b35250a; }
+.mine .bubble { border-radius: 17px 17px 5px 17px; }
+.chat-input { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); align-items: center; }
+.chat-input input { border-radius: 24px; min-height: 44px; padding: 10px 16px; }
+.chat-input button { min-width: 76px; border-radius: 22px; }
+:root[data-theme="dark"] .chat-layout,
+:root[data-theme="dark"] .room-list,
+:root[data-theme="dark"] .chat-heading,
+:root[data-theme="dark"] .chat-input { background: #182630; }
+:root[data-theme="dark"] .room-list .selected { background: #24483d; color: #a9e8cc; }
+:root[data-theme="dark"] .messages { background: #13212a; }
+@media (max-width: 600px) {
+  .theme-toggle { padding: 7px 9px; font-size: 11px; }
+  .messages { min-height: 300px; height: 48vh; }
+  .bubble { max-width: 88%; }
+}
