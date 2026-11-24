@@ -89,6 +89,10 @@ import java.util.concurrent.*;
   var scored=new ArrayList<MatchResult>();
   for(var c:candidates){
    var comp=aiText.containsKey(c)?c.rule.withText(aiText.get(c)[0],aiText.get(c)[1]):c.rule;
+   // Embeddings may under-score short equivalent Korean notes due to inflection or a product qualifier.
+   // Only override when both short notes have the same explicit object/color and no extra features.
+   if(DescriptionEvidence.sameEssentialDetails(c.lost.getDescription(),c.found.getDescription()))
+    comp=comp.withText(comp.name(),1);
    double detailBonus=MatchScorer.locationDetailBonus(c.lost,c.found);
    double total=comp.total(weights)+detailBonus;double rank=MatchPolicy.rank(comp,weights,c.lost,photo.get(c),detailBonus);if(rank<config.getSaveThreshold())continue;
    var v=comp.values();var m=new MatchResult();m.setLostId(c.lost.getId());m.setFoundId(c.found.getId());
