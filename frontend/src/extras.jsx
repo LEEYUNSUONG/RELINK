@@ -2283,7 +2283,7 @@ function Handover({ claim, me, reload }) {
   const mineDone = me === "finder" ? claim.finderConfirmed : claim.claimantConfirmed;
   const otherDone = me === "finder" ? claim.claimantConfirmed : claim.finderConfirmed;
   if (claim.finderConfirmed && claim.claimantConfirmed)
-    return <p className="status-banner">반환 완료! 물건이 주인에게 돌아갔어요.</p>;
+    return <p className="status-banner">전달 완료! 물건이 주인에게 전달됐어요.</p>;
   return (
     <div className="handover">
       {mineDone ? (
