@@ -26,7 +26,7 @@ import java.time.*; import java.util.*;
  @NotBlank @Size(max=50) String color,@PastOrPresent(message="오늘 이후 날짜는 선택할 수 없습니다.") LocalDate itemDate,
  @NotBlank @Size(max=3000) String description,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]+\\.jpg$",message="사진을 다시 업로드해주세요.") String imageUrl,
  @Size(max=1000) String hiddenFeatures,@Size(max=200) String verificationQuestion,
- LocalDate itemDateFrom,@Size(max=2,message="다른 장소 후보는 2곳까지 선택할 수 있어요.") List<@Size(max=100) String> altBuildings,Boolean dateUncertain,Boolean locationUncertain){}
+ LocalDate itemDateFrom,@Size(max=2,message="다른 장소 후보는 2곳까지 선택할 수 있어요.") List<@Size(max=100) String> altBuildings,Boolean dateUncertain,Boolean locationUncertain,Boolean anonymous){}
  Long uid(Authentication a){Long id=Long.valueOf(a.getName());if(!users.findById(id).map(u->"ACTIVE".equals(u.getStatus())).orElse(false))throw new FieldError("auth","사용할 수 없는 계정입니다.",401);return id;}
  User account(Authentication a){var u=users.findById(uid(a)).orElseThrow();if(!"ACTIVE".equals(u.getStatus()))throw new FieldError("auth","사용할 수 없는 계정입니다.",401);return u;}
  LostItem item(Long id){return lost.findById(id).orElseThrow(()->new FieldError("id","게시글을 찾을 수 없습니다.",404));}
@@ -89,7 +89,7 @@ import java.time.*; import java.util.*;
   if(alts.stream().anyMatch(x->!codes.validPlace(x)))throw new FieldError("altBuildings","목록에 있는 장소를 선택해주세요.");
   if(b.itemDateFrom!=null&&(b.itemDateFrom.isAfter(b.itemDate)||b.itemDateFrom.isBefore(b.itemDate.minusDays(30))))throw new FieldError("itemDateFrom","시작일은 분실일 이전 30일 이내로 선택해주세요.");
   i.setItemDateFrom(null);i.setAltBuildings(null);i.setHiddenFeatures(null);i.setVerificationQuestion(null);
-  i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(lu?null:(b.location==null||b.location.isBlank()?"지도에서 선택한 위치":b.location));i.setBuilding(lu?null:b.building);i.setLatitude(lu?null:b.latitude);i.setLongitude(lu?null:b.longitude);i.setLocationDetail(lu?null:blank(b.locationDetail));i.setColor(b.color);i.setItemDate(du?null:b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);
+  i.setType(b.type);i.setTitle(b.title);i.setCategory(b.category);i.setSubcategory(b.subcategory);i.setLocation(lu?null:(b.location==null||b.location.isBlank()?"지도에서 선택한 위치":b.location));i.setBuilding(lu?null:b.building);i.setLatitude(lu?null:b.latitude);i.setLongitude(lu?null:b.longitude);i.setLocationDetail(lu?null:blank(b.locationDetail));i.setColor(b.color);i.setItemDate(du?null:b.itemDate);i.setDescription(b.description);i.setImageUrl(b.imageUrl);i.setAnonymous(Boolean.TRUE.equals(b.anonymous));
   if("FOUND".equals(b.type)){i.setHiddenFeatures(blank(b.hiddenFeatures));i.setVerificationQuestion(blank(b.verificationQuestion));}
   else{if(b.itemDateFrom!=null&&b.itemDateFrom.isBefore(b.itemDate))i.setItemDateFrom(b.itemDateFrom);if(!alts.isEmpty())i.setAltBuildings(String.join(",",alts));}
  }
