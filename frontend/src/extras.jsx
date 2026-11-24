@@ -376,6 +376,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                       <ShoppingCart size={60} />
                     </div>
                   )}
+                  {p.status === "SOLD" && <span className="marketplace-sold-overlay" aria-label="판매완료">판매완료</span>}
                   {photos.length > 1 && (
                     <>
                       <button
@@ -430,6 +431,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
               </div>
               <div>
                 <span className="badge">{p.category}</span>
+                <span className={"marketplace-item-status detail-status " + (p.status === "SOLD" ? "sold" : p.status === "RESERVED" ? "reserved" : "")}>{p.status === "SOLD" ? "판매완료" : p.status === "RESERVED" ? "예약중" : "판매중"}</span>
                 <h1>{p.title}</h1>
                 <h2>{p.price.toLocaleString()}원</h2>
                 <section className="market-product-overview" aria-label="상품 설명">
