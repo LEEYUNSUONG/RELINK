@@ -3,7 +3,7 @@ import com.fasterxml.jackson.annotation.*;
 import jakarta.persistence.*; import lombok.*; import java.time.*;
 @Entity @Data @NoArgsConstructor public class LostItem {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
- Long userId; String type; String title; String category; String subcategory; String location; String building; String color;
+ Long userId; boolean anonymous=false; String type; String title; String category; String subcategory; String location; String building; String color;
  /** Lost: latest possible date (or the exact date). Found: the date it was found. */
  LocalDate itemDate;
  boolean dateUncertain=false; boolean locationUncertain=false;
