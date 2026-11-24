@@ -1088,7 +1088,7 @@ function ItemRow({ item: i, open }) {
         </span>
         {i.anonymous && <span className="badge muted">익명 게시글</span>}
         {i.status !== "ACTIVE" && statusLabel[i.status] && (
-          <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{statusLabel[i.status]}</span>
+          <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{i.status === "RESOLVED" ? resolvedItemLabel(i) : statusLabel[i.status]}</span>
         )}
         <h3>{i.title}</h3>
         <p>{i.description}</p>
@@ -1233,7 +1233,7 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "전달 완료", RESOLVED: "종료" };
+const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "전달 완료", RESOLVED: "종료" };\nconst resolvedItemLabel = (item) => item?.type === "FOUND" ? "전달 완료" : "습득 완료";
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
@@ -1740,7 +1740,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
               ...(i.latitude != null && i.longitude != null ? [["지도 좌표", <a href={`https://www.openstreetmap.org/?mlat=${Number(i.latitude)}&mlon=${Number(i.longitude)}#map=18/${Number(i.latitude)}/${Number(i.longitude)}`} target="_blank" rel="noopener noreferrer">지도에서 선택 위치 보기</a>]] : []),
               ["날짜", i.itemDateFrom ? i.itemDateFrom + " ~ " + i.itemDate + " (추정 기간)" : i.itemDate],
               ...(i.altBuildings ? [["다른 장소 후보", i.altBuildings.split(",").join(", ")]] : []),
-              ["상태", statusLabel[i.status] || i.status],
+              ["상태", i.status === "RESOLVED" ? resolvedItemLabel(i) : statusLabel[i.status] || i.status],
               ...(mine && i.type === "FOUND"
                 ? [
                     ["확인 질문", i.verificationQuestion || "(기본 질문 사용)"],
@@ -1759,7 +1759,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
             <button
               className="primary"
               onClick={async () => {
-                if (!confirm("게시글을 종료할까요? 더 이상 매칭 추천을 받지 않아요."))
+                if (!confirm(i.type === "FOUND" ? "물건을 주인에게 전달 완료 처리할까요?" : "분실물을 습득 완료 처리할까요? 더 이상 매칭 추천을 받지 않아요."))
                   return;
                 try {
                   onResolve(
