@@ -18,7 +18,7 @@ import java.time.*; import java.util.*;
  public record Signup(@NotBlank @Pattern(regexp="[A-Za-z0-9]{4,30}",message="아이디는 영문·숫자 4~30자로 입력해주세요.") String username,
  @NotBlank @Pattern(regexp="[A-Za-z0-9@!#]{7,13}",message="비밀번호는 영문·숫자·@!#를 사용해 7~13자로 입력해주세요.") String password,
  @NotBlank String passwordConfirm,@NotBlank @Email(message="이메일 형식을 확인해주세요.") String email,
- @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,String code){}
+ @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,String code,boolean termsAccepted,boolean privacyAccepted){}
  public record Login(@NotBlank String username,@NotBlank String password){}
  public record ItemInput(@NotBlank @Pattern(regexp="LOST|FOUND") String type,@NotBlank @Size(max=100) String title,
  @NotBlank @Size(max=100) String category,@Size(max=100) String subcategory,@Size(max=100) String location,@Size(max=100) String building,
@@ -34,10 +34,12 @@ import java.time.*; import java.util.*;
  @GetMapping("/csrf") public Object csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @PostMapping("/auth/signup") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
  public User signup(@Valid @RequestBody Signup b){
+  if(!UniversityDirectory.valid(b.university))throw new FieldError("university","등록된 대학교를 검색 목록에서 선택해주세요.");
+  if(!b.termsAccepted||!b.privacyAccepted)throw new FieldError("terms","서비스 이용약관과 개인정보 수집·이용에 모두 동의해주세요.");
   if(!b.password.equals(b.passwordConfirm))throw new FieldError("passwordConfirm","비밀번호가 일치하지 않습니다.");
   if(users.findByUsername(b.username).isPresent())throw new FieldError("username","이미 사용 중인 아이디입니다.",409);
   String email=b.email.trim().toLowerCase(Locale.ROOT);if(!allowedDomains.isBlank()&&Arrays.stream(allowedDomains.split(",")).map(String::trim).noneMatch(domain->email.endsWith("@"+domain.toLowerCase(Locale.ROOT))))throw new FieldError("email","가입 가능한 학교 이메일을 입력해주세요.");if(users.findByEmail(email).isPresent())throw new FieldError("email","이미 사용 중인 이메일입니다.",409);
-  if(requireEmail)emailService.consume(email,"VERIFY",b.code);var u=new User();u.setEmailVerified(requireEmail);u.setUsername(b.username);u.setPassword(encoder.encode(b.password));u.setEmail(email);u.setName(b.name==null||b.name.isBlank()?b.username:b.name.trim());u.setUniversity(b.university);u.setDepartment(b.department);u.setInterests(b.interests);return users.save(u);
+  if(requireEmail)emailService.consume(email,"VERIFY",b.code);var u=new User();u.setEmailVerified(requireEmail);u.setUsername(b.username);u.setPassword(encoder.encode(b.password));u.setEmail(email);u.setName(b.name==null||b.name.isBlank()?b.username:b.name.trim());u.setUniversity(b.university);u.setDepartment(b.department);u.setInterests(b.interests);u.setTermsAcceptedAt(LocalDateTime.now());u.setPrivacyAcceptedAt(LocalDateTime.now());return users.save(u);
  }
  @PostMapping("/auth/login") public User login(@Valid @RequestBody Login b,HttpServletRequest q,HttpServletResponse s){
   var u=users.findByUsername(b.username).orElseThrow(()->new FieldError("username","아이디 또는 비밀번호가 올바르지 않습니다.",401));
@@ -45,8 +47,9 @@ import java.time.*; import java.util.*;
   q.getSession();q.changeSessionId();var context=SecurityContextHolder.createEmptyContext();context.setAuthentication(new UsernamePasswordAuthenticationToken(u.getId().toString(),null,List.of(new SimpleGrantedAuthority("ROLE_"+u.getRole()))));SecurityContextHolder.setContext(context);contexts.saveContext(context,q,s);return u;
  }
  @GetMapping("/me") public User me(Authentication a){return account(a);}
+ @GetMapping("/universities") public List<String> universities(){return UniversityDirectory.NAMES;}
  public record Profile(@NotBlank @Size(max=50) String name,@Size(max=100) String university,@Size(max=100) String department,@Size(max=500) String interests,@Pattern(regexp="^$|^/api/uploads/[a-f0-9-]{36}\\.jpg$") String profileImage){}
- @PutMapping("/me") public User profile(@Valid @RequestBody Profile p,Authentication a){var u=account(a);u.setName(p.name);u.setUniversity(p.university);u.setDepartment(p.department);u.setInterests(p.interests);u.setProfileImage(p.profileImage);return users.save(u);}
+ @PutMapping("/me") public User profile(@Valid @RequestBody Profile p,Authentication a){var u=account(a);if(!UniversityDirectory.valid(p.university))throw new FieldError("university","등록된 대학교를 검색 목록에서 선택해주세요.");u.setName(p.name);u.setUniversity(p.university);u.setDepartment(p.department);u.setInterests(p.interests);u.setProfileImage(p.profileImage);return users.save(u);}
  /** Search (report API 2.2): optional type, category, building, date range and keyword filters. */
  @GetMapping("/lost") public List<LostItem> list(@RequestParam(required=false) String type,@RequestParam(required=false) String category,@RequestParam(required=false) String location,
   @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,@RequestParam(required=false) String q,Authentication a){
@@ -111,3 +114,4 @@ import java.time.*; import java.util.*;
  public record Apply(@NotBlank String role,@Size(max=2000) String introduction){}
  @PostMapping("/teams/{id}/apply") public TeamMember apply(@PathVariable Long id,@Valid @RequestBody Apply b,Authentication a){var t=teams.findById(id).orElseThrow();if(!"RECRUITING".equals(t.getStatus())||(t.getDeadline()!=null&&t.getDeadline().isBefore(LocalDate.now())))throw new FieldError("role","모집이 마감됐습니다.");if(t.getLeaderId().equals(uid(a)))throw new FieldError("role","본인 팀에는 지원할 수 없습니다.");if(!Arrays.asList(t.getRoles().split("\\|" )).contains(b.role))throw new FieldError("role","등록된 모집 역할을 선택해주세요.");if(members.findAll().stream().anyMatch(m->m.getTeamId().equals(id)&&m.getUserId().equals(uid(a))))throw new FieldError("role","이미 지원한 팀입니다.",409);var m=new TeamMember();m.setTeamId(id);m.setUserId(uid(a));m.setSelectedRole(b.role);m.setIntroduction(b.introduction);return members.save(m);}
 }
+

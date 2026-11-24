@@ -1,5 +1,7 @@
 import base64
 import json
+import io
+from PIL import Image
 from fastapi import File, Form, UploadFile, HTTPException
 from pydantic import BaseModel, Field
 from scoring import cosine, signed_cosine
@@ -17,9 +19,31 @@ class RankInput(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     documents: list[Document] = Field(max_length=200)
 
+def detect_model_number(encoded_images):
+    """Optional local OCR; missing Tesseract never blocks image classification."""
+    from product_models import find_model_number
+    try:
+        import pytesseract
+        import shutil
+        if not shutil.which('tesseract') and not getattr(pytesseract.pytesseract, 'tesseract_cmd', None):
+            return None
+        for value in encoded_images:
+            try:
+                with Image.open(io.BytesIO(base64.b64decode(value))) as photo:
+                    photo.thumbnail((1600, 1600))
+                    found = find_model_number(pytesseract.image_to_string(photo.convert('RGB'), config='--psm 11'))
+                    if found:
+                        return found
+            except (OSError, ValueError, RuntimeError, pytesseract.TesseractNotFoundError):
+                continue
+    except (ImportError, OSError):
+        pass
+    return None
+
+
 def register_routes(app):
     @app.post('/classify')
-    def classify(image: UploadFile=File(...), categories: str=Form(...), colors: str=Form(...)):
+    def classify(image: UploadFile=File(...), categories: str=Form(...), colors: str=Form(...), recommend_models: bool=Form(False), photos: list[UploadFile] | None=File(None)):
         from classifying import ranked
         try:
             groups = [json.loads(categories), json.loads(colors)]
@@ -30,15 +54,33 @@ def register_routes(app):
                        or not 1 <= len(x['prompt']) <= 300 or not x.get('subcategory') for x in labels):
                     raise ValueError('Invalid classifier label')
             m = app.state.models
+            encoded_images = [encoded(image)]
+            if recommend_models is True and isinstance(photos, list):
+                if len(photos) > 2:
+                    raise ValueError('Too many extra product photos')
+                encoded_images.extend(encoded(photo) for photo in photos)
             with app.state.inference_lock:
-                vector = m.encode_image(encoded(image))
+                vectors = [m.encode_image(value) for value in encoded_images]
+                vector = vectors[0]
+                if len(vectors) > 1:
+                    # Keep the primary photo dominant; extra angles help disambiguate.
+                    weight = 0.4 / (len(vectors) - 1)
+                    vector = [0.6 * x + weight * sum(other[i] for other in vectors[1:])
+                              for i, x in enumerate(vectors[0])]
                 category_rows = ranked(groups[0], m.encode_labels(tuple('A photo of ' + x['prompt'] + '.' for x in groups[0])), vector)
                 color_rows = ranked(groups[1], m.encode_labels(tuple('A photo of an object whose main color is ' + x['prompt'] + '.' for x in groups[1])), vector)
-            c, color = category_rows[0], color_rows[0]
+                c, color = category_rows[0], color_rows[0]
+                model_rows = []
+                if recommend_models is True:
+                    from product_models import suggest_models
+                    model_rows = suggest_models(c['category'], c['subcategory'], m.encode_labels, vector)
+            identified = detect_model_number(encoded_images) if recommend_models is True else None
             return dict(available=True, category=c['category'], subcategory=c['subcategory'],
                         color=color['subcategory'], categoryConfidence=c['confidence'], colorConfidence=color['confidence'],
                         categoryAlternatives=[dict(category=x['category'], subcategory=x['subcategory'], confidence=x['confidence']) for x in category_rows[1:3]],
                         colorAlternatives=[dict(color=x['subcategory'], confidence=x['confidence']) for x in color_rows[1:3]],
+                        modelCandidates=model_rows, modelConfirmationRequired=bool(model_rows),
+                        detectedModel=identified, imagesAnalyzed=len(encoded_images),
                         model='google/siglip2-base-patch16-224', calibrated=False,
                         message='사진으로 분류와 색상을 자동 입력했어요. 관련성 점수는 정확도나 확률이 아니며, 다른 물건이나 배경색을 인식할 수 있으니 확인 후 수정해주세요.')
         except (ValueError, TypeError, KeyError) as e:
