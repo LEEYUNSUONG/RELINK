@@ -3246,3 +3246,16 @@ html[data-theme="dark"] .status-banner { color:#c5ead5; }
 .chat-input { display:flex; gap:9px; align-items:center; padding:14px; border-top:1px solid var(--line); }
 .chat-input input { flex:1; min-width:0; }
 @media(max-width:720px){.chat-layout{grid-template-columns:1fr;min-height:520px}.room-list{max-height:170px;border-right:0;border-bottom:1px solid var(--line)}.event-hero-copy{padding:24px}.detail-grid{padding:18px}.detail-grid dl{grid-template-columns:85px minmax(0,1fr)}}
+
+.chat-quick-actions { display:flex; gap:8px; flex-wrap:wrap; padding:12px 14px 4px; }
+.chat-quick-actions button,.chat-quick-actions label { border:1px solid var(--line); border-radius:999px; padding:7px 11px; font-size:12px; background:var(--panel,#fff); cursor:pointer; }
+.appointment-panel { margin:10px 14px 14px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+.appointment-panel summary { cursor:pointer; font-weight:700; }
+.appointment-panel form { display:flex; gap:10px; flex-wrap:wrap; align-items:end; padding-top:12px; }
+.appointment-panel label { display:grid; gap:6px; color:var(--muted); font-size:12px; }
+html[data-theme="dark"] .anonymous-option, html[data-theme="dark"] .chat-quick-actions button, html[data-theme="dark"] .chat-quick-actions label, html[data-theme="dark"] .appointment-panel { background:#18231d; color:#e7efe9; border-color:#304239; }
+html[data-theme="dark"] .room-list button.selected { background:#214a36; color:#d9f8e6; }
+html[data-theme="dark"] .messages { background:#121b16; }
+html[data-theme="dark"] .detail-grid dl { background:#121b16; }
+html[data-theme="dark"] .hero, html[data-theme="dark"] .shortcuts button, html[data-theme="dark"] .toolbar, html[data-theme="dark"] .filterbar, html[data-theme="dark"] .tabs { color:#e7efe9; }
+html[data-theme="dark"] button:not(.primary):not(.secondary) { color:inherit; }
