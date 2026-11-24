@@ -25,6 +25,8 @@ import {
   RefreshCw,
   Lock,
   Shield,
+  Moon,
+  Sun,
 } from "lucide-react";
 import "./style.css";
 import { api, resetCsrf } from "./client";
@@ -92,6 +94,16 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [theme, setTheme] = useState(() => localStorage.getItem("relink-theme") === "dark" ? "dark" : "light");
+  const [heroSlide, setHeroSlide] = useState(0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("relink-theme", theme);
+  }, [theme]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setHeroSlide((slide) => slide === 0 ? 1 : 0), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [writeOpen, setWriteOpen] = useState(false);
   const [writeTarget, setWriteTarget] = useState(null);
   const writeMenuRef = useRef(null);
@@ -245,6 +257,9 @@ function App() {
               />
             </form>
             <div className="header-actions">
+              <button className="theme-toggle" type="button" aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"} title={theme === "dark" ? "라이트 모드" : "다크 모드"} onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>
+                {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
               <button aria-label="저장 목록" onClick={() => protect("saved")}>
                 <Bookmark size={20} />
               </button>
@@ -401,24 +416,34 @@ function App() {
             {page === "home" && (
               <div className="home-layout">
                 <div>
-                  <section className="hero">
-                    <div>
-                      <span className="eyebrow">
-                        우리의 대학생활을 연결하다
-                      </span>
-                      <h1>
-                        더 편리한 대학생활,
-                        <br />
-                        Campus Link에서 시작하세요.
-                      </h1>
-                      <p>
-                        필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.
-                      </p>
-                      <button className="primary" onClick={() => go("lost")}>
-                        내 물건 찾으러 가기 <ArrowRight size={17} />
-                      </button>
+                  <section className={"hero hero-slider " + (heroSlide ? "hero-event" : "hero-intro")} aria-roledescription="carousel" aria-label="Campus Link 주요 소식">
+                    {heroSlide === 0 ? (
+                      <>
+                        <div className="hero-copy">
+                          <span className="eyebrow">우리의 대학생활을 연결하다</span>
+                          <h1>더 편리한 대학생활,<br />Campus Link에서 시작하세요.</h1>
+                          <p>필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.</p>
+                          <button className="primary" onClick={() => go("lost")}>내 물건 찾으러 가기 <ArrowRight size={17} /></button>
+                        </div>
+                        <Campus />
+                      </>
+                    ) : (
+                      <>
+                        <div className="hero-copy">
+                          <span className="eyebrow">CAMPUS EVENTS & OPPORTUNITIES</span>
+                          <h1>{data.opps.find((o) => o.imageUrl)?.title || "캠퍼스의 새로운 기회를 만나보세요"}</h1>
+                          <p>{data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image)?.deadline ? "마감일 " + data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image).deadline : "교내 공모전과 다양한 행사 소식을 확인해 보세요."}</p>
+                          <button className="primary" onClick={() => data.opps.length ? visit("opps", (data.opps.find((o) => o.imageUrl) || data.opps[0]).id) : go("opps")}>공모전·이벤트 확인하기 <ArrowRight size={17} /></button>
+                        </div>
+                        {(() => { const event = data.opps.find((o) => o.posterUrl || o.imageUrl || o.poster || o.image); const src = event?.imageUrl; return src ? <img className="hero-event-image" src={src} alt={event?.title || "공모전 및 이벤트 포스터"} /> : <div className="hero-event-placeholder"><Trophy size={76} /><span>공모전 · 교내 행사</span></div>; })()}
+                      </>
+                    )}
+                    <div className="hero-controls">
+                      <button type="button" aria-label="이전 배너" onClick={() => setHeroSlide((s) => s ? 0 : 1)}>‹</button>
+                      <button type="button" aria-label="기본 소개 배너" className={!heroSlide ? "active" : ""} onClick={() => setHeroSlide(0)} />
+                      <button type="button" aria-label="이벤트 배너" className={heroSlide ? "active" : ""} onClick={() => setHeroSlide(1)} />
+                      <button type="button" aria-label="다음 배너" onClick={() => setHeroSlide((s) => s ? 0 : 1)}>›</button>
                     </div>
-                    <Campus />
                   </section>
                   <div className="shortcuts">
                     {navs.slice(1, 5).map(([p, t, I]) => (

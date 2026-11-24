@@ -3201,3 +3201,124 @@ button.product {
   .market-product-facts { grid-template-columns: 1fr; }
 }
 
+
+
+/* Global dark theme: semantic surfaces and readable foregrounds across all screens. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e6edf3;
+  background: #111820;
+  --green: #62c5a0;
+  --muted: #9aaab8;
+  --line: #2d3945;
+}
+:root[data-theme="dark"] body { background: #111820; color: #e6edf3; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .feed,
+:root[data-theme="dark"] .product,
+:root[data-theme="dark"] .filterbar,
+:root[data-theme="dark"] .shortcuts button,
+:root[data-theme="dark"] .outline,
+:root[data-theme="dark"] .submenu,
+:root[data-theme="dark"] .auth-card,
+:root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .dialog,
+:root[data-theme="dark"] .activity-section,
+:root[data-theme="dark"] .activity-related-team-card,
+:root[data-theme="dark"] .market-purchase-dialog,
+:root[data-theme="dark"] .market-checkout-footer {
+  background: #1a2530;
+  color: #e6edf3;
+  border-color: #344250;
+}
+:root[data-theme="dark"] p,
+:root[data-theme="dark"] .sidebar nav button,
+:root[data-theme="dark"] .nav-bottom button,
+:root[data-theme="dark"] small { color: #aab8c5; }
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3,
+:root[data-theme="dark"] strong,
+:root[data-theme="dark"] b,
+:root[data-theme="dark"] label { color: #edf3f7; }
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .searchbox,
+:root[data-theme="dark"] .top-search {
+  color: #edf3f7;
+  background: #121b24;
+  border-color: #3b4a58;
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color: #8494a2; }
+:root[data-theme="dark"] button:hover { background: #263743; }
+:root[data-theme="dark"] .sidebar button.active,
+:root[data-theme="dark"] .tabs .selected,
+:root[data-theme="dark"] .chips .selected { background: #24483f; color: #a5e7ce; }
+:root[data-theme="dark"] .badge { background: #24483f; color: #a5e7ce; }
+:root[data-theme="dark"] .badge.gold { background: #4b3d22; color: #f0d28c; }
+:root[data-theme="dark"] .badge.purple { background: #3b3150; color: #d0b8f2; }
+:root[data-theme="dark"] .badge.muted { background: #303b45; color: #b4c0ca; }
+:root[data-theme="dark"] .item-row,
+:root[data-theme="dark"] .activity-row,
+:root[data-theme="dark"] .activity-detail-info-list > div { border-color: #344250; }
+:root[data-theme="dark"] .activity-card-summary,
+:root[data-theme="dark"] .activity-full-description,
+:root[data-theme="dark"] .activity-section p,
+:root[data-theme="dark"] .activity-detail-info-list dd,
+:root[data-theme="dark"] .market-product-description p,
+:root[data-theme="dark"] .market-product-facts dd { color: #d0dae2; }
+:root[data-theme="dark"] .activity-fact,
+:root[data-theme="dark"] .activity-no-details,
+:root[data-theme="dark"] .market-product-description,
+:root[data-theme="dark"] .market-product-facts > div,
+:root[data-theme="dark"] .market-purchase-summary,
+:root[data-theme="dark"] .market-checkout-address,
+:root[data-theme="dark"] .market-checkout-simple-row { background: #202d38; border-color: #3a4956; }
+:root[data-theme="dark"] .hero { background: linear-gradient(115deg, #202f3b, #263d48); border-color: #3a515c; }
+:root[data-theme="dark"] .hero h1,
+:root[data-theme="dark"] .hero p { color: #edf3f7; }
+:root[data-theme="dark"] .hero .eyebrow { color: #9edac6; }
+:root[data-theme="dark"] .map-card { background: repeating-linear-gradient(30deg,#263b36 0 20px,#30473e 20px 22px); color: #a7e1c4; }
+:root[data-theme="dark"] .map-card a { background: #1a2530; color: #9edac6; }
+:root[data-theme="dark"] .mint,
+:root[data-theme="dark"] .sidebar-note { background: linear-gradient(140deg,#203b35,#263a34); color: #b8ead5; }
+:root[data-theme="dark"] .mint p,
+:root[data-theme="dark"] .sidebar-note p { color: #b5c9c3; }
+:root[data-theme="dark"] .empty h3 { color: #c4d0d9; }
+:root[data-theme="dark"] .primary { color: #10231d; background: #75d4b1; border-color: #75d4b1; }
+:root[data-theme="dark"] .primary:hover { background: #8ce1c0; }
+.theme-toggle { border: 1px solid var(--line); border-radius: 50%; width: 38px; height: 38px; padding: 0; }
+.hero-slider { padding-bottom: 54px; }
+.hero-copy { max-width: 54%; min-width: 0; }
+.hero-event-image { position: absolute; right: 5%; top: 50%; transform: translateY(-50%); width: 30%; height: 82%; object-fit: contain; border-radius: 12px; z-index: 1; box-shadow: 0 10px 30px #152a3520; }
+.hero-event-placeholder { position: absolute; right: 9%; top: 50%; transform: translateY(-50%); width: 26%; height: 72%; border: 1px dashed #a8b9bf; border-radius: 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; color: #668b87; background: #ffffff70; z-index: 1; }
+.hero-controls { position: absolute; z-index: 3; left: 28px; bottom: 12px; display: flex; align-items: center; gap: 7px; }
+.hero-controls button { width: 25px; height: 25px; min-width: 25px; padding: 0; border-radius: 50%; background: #ffffffa8; color: #294b4b; font-size: 18px; }
+.hero-controls button[aria-label="기본 소개 배너"], .hero-controls button[aria-label="이벤트 배너"] { width: 8px; min-width: 8px; height: 8px; padding: 0; background: #9eadae; }
+.hero-controls button.active { background: #287e6b !important; }
+@media (max-width: 700px) {
+  .hero-copy { max-width: 100%; }
+  .hero-event-image, .hero-event-placeholder { opacity: .22; width: 43%; right: 2%; }
+  .hero-copy { position: relative; z-index: 2; }
+}
+
+.marketplace-sold-overlay {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(16, 24, 29, .48);
+  color: #fff; font-size: 21px; font-weight: 850; letter-spacing: .04em;
+  text-shadow: 0 2px 8px rgba(0,0,0,.35);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .marketplace-sold-overlay { background: rgba(5, 10, 14, .62); color: #f5f8fa; }
+@media (max-width: 900px) {
+  .workspace { margin-left: 0; width: 100%; padding: 18px 16px; }
+  .filterbar { flex-wrap: wrap; min-width: 0; }
+  .filterbar > * { min-width: 0; }
+  .filterbar .searchbox { flex: 1 1 100%; }
+  .feed, .cards, .detail-grid { min-width: 0; max-width: 100%; }
+}
