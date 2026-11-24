@@ -41,4 +41,25 @@ class MatchScorerTest {
   assertEquals(.5,MatchScorer.color("네이비","파랑",groups));assertEquals(0,MatchScorer.color("검정","파랑",groups));
   var other=lost();other.setCategory("의류·잡화");assertTrue(MatchScorer.score(lost(),other,30,groups).isEmpty());
  }
+ @Test void coordinateDistanceBandsAndBonus(){
+  assertEquals(20,MatchScorer.distancePoints(100));
+  assertEquals(15,MatchScorer.distancePoints(100.001));
+  assertEquals(15,MatchScorer.distancePoints(150));
+  assertEquals(10,MatchScorer.distancePoints(150.001));
+  assertEquals(10,MatchScorer.distancePoints(200));
+  assertEquals(5,MatchScorer.distancePoints(200.001));
+  assertEquals(5,MatchScorer.distancePoints(300));
+  assertEquals(0,MatchScorer.distancePoints(300.001));
+  var l=lost();var f=lost();
+  l.setLatitude(37.0);l.setLongitude(127.0);
+  f.setLatitude(37.0);f.setLongitude(127.0014);
+  assertEquals(15,MatchScorer.place(l,f)*20,0.001);
+  f.setLongitude(127.0);
+  assertEquals(20,MatchScorer.place(l,f)*20,0.001);
+  l.setLocationDetail("정문 옆 벤치");f.setLocationDetail("정문 옆 벤치");
+  assertEquals(5,MatchScorer.locationDetailBonus(l,f));
+  f.setLocationDetail("후문");assertEquals(0,MatchScorer.locationDetailBonus(l,f));
+  f.setLocationDetail(null);assertEquals(0,MatchScorer.locationDetailBonus(l,f));
+ }
 }
+
