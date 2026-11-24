@@ -3201,3 +3201,70 @@ button.product {
   .market-product-facts { grid-template-columns: 1fr; }
 }
 
+
+
+/* RELINK chat refresh: keep the conversation scrollable and all composer tools visible. */
+.relink-chat{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:680px;height:min(78vh,860px);background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 28px rgba(24,48,38,.06)}
+.relink-chat-sidebar{min-width:0;border-right:1px solid var(--line);display:flex;flex-direction:column;background:#fbfdfc}
+.relink-chat-sidebar-head{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid var(--line)}
+.relink-chat-sidebar-head h2{margin:0;font-size:20px}
+.relink-chat-sidebar-head span,.relink-chat-header small{color:var(--muted);font-size:12px}
+.relink-room-list{overflow:auto;min-height:0}
+.relink-room-list>button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;padding:14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.relink-room-list>button.selected{background:#eaf7f0}
+.relink-room-avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#dff1e8;color:#18794e;font-weight:700}
+.relink-room-copy{min-width:0;display:flex;flex-direction:column;gap:5px;flex:1}
+.relink-room-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.relink-room-list>button i{font-style:normal;border-radius:20px;background:#16834e;color:#fff;padding:2px 7px;font-size:11px}
+.relink-chat-main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.relink-chat-header{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.relink-chat-header>div{display:flex;flex-direction:column;gap:4px}
+.relink-chat-header>button{white-space:nowrap}
+.relink-chat-linked{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);min-width:0}
+.relink-chat-linked img{width:44px;height:44px;object-fit:cover;border-radius:9px}
+.relink-chat-linked a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;color:inherit;text-decoration:none}
+.relink-chat-messages{flex:1;min-height:180px;overflow:auto;padding:20px 22px;background:#f7faf8}
+.relink-message-row{display:flex;margin:10px 0;align-items:flex-end}
+.relink-message-row.mine{justify-content:flex-end}
+.relink-message-bubble{max-width:min(76%,460px);min-width:90px;padding:11px 14px;background:#fff;border:1px solid var(--line);border-radius:15px;overflow-wrap:anywhere;box-shadow:0 1px 2px rgba(0,0,0,.025)}
+.relink-message-row.mine .relink-message-bubble{background:#ddf3e7;border-color:#cce9d9}
+.relink-message-bubble>p{margin:0;white-space:pre-wrap}
+.relink-message-image-link{display:block;margin-top:6px;max-width:100%}
+.relink-message-image{display:block;max-width:min(280px,100%);max-height:280px;width:auto;height:auto;object-fit:contain;border-radius:10px}
+.relink-image-fallback{font-size:12px;color:#a44;padding:12px}
+.relink-message-meta{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:7px}
+.relink-message-meta small{font-size:10px;color:var(--muted)}
+.relink-message-meta button{font-size:11px;padding:2px 5px;color:var(--muted)}
+.relink-appointment-card{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:12px;background:#f6fbf8;border:1px solid #cfe8d9;border-radius:12px}
+.relink-appointment-card>b{font-size:12px;color:#18794e}
+.relink-appointment-card>strong{font-size:15px}
+.relink-appointment-card>span{font-size:12px;color:var(--muted)}
+.relink-appointment-status{font-style:normal;font-size:12px;color:#956b13}
+.relink-appointment-status.accepted{color:#18794e}
+.relink-appointment-status.rejected{color:#a44}
+.relink-appointment-actions{display:flex;gap:8px}
+.relink-appointment-actions button,.relink-appointment-form button{padding:8px 12px;border-radius:9px;background:#16834e;color:white}
+.relink-chat-composer{flex:0 0 auto;padding:12px 16px 16px;background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.relink-quick-actions,.relink-suggestions,.relink-emoji-row,.relink-chat-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.relink-quick-actions button,.relink-suggestions button{padding:7px 11px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:12px;white-space:nowrap}
+.relink-emoji-row{gap:6px}
+.relink-emoji-row button{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:#fff;font-size:18px}
+.relink-chat-tools{gap:8px}
+.relink-photo-button,.relink-appointment-toggle{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#f8fbf9;font-size:12px;cursor:pointer}
+.relink-photo-button input{display:none}
+.relink-appointment-toggle{color:#18794e}
+.relink-appointment-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:9px;align-items:end;padding:12px;background:#f7faf8;border:1px solid var(--line);border-radius:12px}
+.relink-appointment-form label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted)}
+.relink-appointment-form input{min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.relink-chat-input{display:flex;gap:9px;align-items:center}
+.relink-chat-input input{flex:1;min-width:0;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px}
+.relink-chat-input button{height:46px;min-width:76px;padding:0 18px;border-radius:12px;background:#16834e;color:#fff}
+.relink-chat-input button:disabled{opacity:.45;cursor:not-allowed}
+.relink-chat-error{margin:0;color:#b54848;font-size:12px}
+.relink-chat-empty,.relink-chat-no-selection{padding:24px;color:var(--muted)}
+.marketplace-card-media{position:relative;isolation:isolate;overflow:hidden}
+.marketplace-card-media>.product-photo{display:block;width:100%;height:100%;object-fit:cover}
+.marketplace-sold-overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(12,18,15,.48);pointer-events:none}
+.marketplace-sold-overlay b{padding:10px 22px;border:1px solid rgba(255,255,255,.8);border-radius:8px;background:rgba(20,28,24,.38);color:#fff;font-size:22px;font-weight:800;letter-spacing:.08em;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+@media(max-width:900px){.relink-chat{grid-template-columns:220px minmax(0,1fr);height:78vh}.relink-appointment-form{grid-template-columns:1fr 1fr}.relink-appointment-form button{grid-column:1/-1}}
+@media(max-width:640px){.relink-chat{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:560px}.relink-chat-sidebar{max-height:126px;border-right:0;border-bottom:1px solid var(--line)}.relink-chat-sidebar-head{padding:10px 14px}.relink-chat-sidebar-head h2{font-size:16px}.relink-room-list{display:flex;overflow-x:auto}.relink-room-list>button{min-width:190px;width:auto;padding:9px}.relink-chat-messages{padding:12px}.relink-message-bubble{max-width:88%}.relink-chat-composer{padding:10px}.relink-quick-actions{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.relink-quick-actions button{flex:0 0 auto}.relink-appointment-form{grid-template-columns:1fr}.relink-appointment-form button{grid-column:auto}}

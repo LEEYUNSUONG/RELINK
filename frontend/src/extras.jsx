@@ -846,6 +846,7 @@ export function MarketFull({ items, user, refresh, login, chat, initialId, start
                 <span className={"marketplace-item-status " + (product.status === "SOLD" ? "sold" : product.status === "RESERVED" ? "reserved" : "")}>
                   {product.status === "SOLD" ? "판매완료" : product.status === "RESERVED" ? "예약중" : "판매중"}
                 </span>
+                {product.status === "SOLD" && <span className="marketplace-sold-overlay" aria-label="판매 완료된 상품"><b>판매완료</b></span>}
               </div>
               <div className="marketplace-card-content">
                 <small className="marketplace-item-category">{product.category}</small>
