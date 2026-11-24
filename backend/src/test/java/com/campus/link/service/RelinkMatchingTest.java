@@ -54,6 +54,16 @@ class RelinkMatchingTest {
   var l=item(1,"LOST");var f=item(2,"FOUND");setup(l,f);when(ai.enabled()).thenReturn(false);
   assertEquals("RULE",service.match(l).get("engine"));verify(ai,never()).compare(any(),any(),anyMap());assertEquals("RULE",saved().getScoringEngine());
  }
+ @Test void identicalCoordinateAndDetailCanScore105(){
+  var l=item(1,"LOST");var f=item(2,"FOUND");
+  l.setLatitude(37.388);l.setLongitude(126.909);f.setLatitude(37.388);f.setLongitude(126.909);
+  l.setLocationDetail("2층 복도 앞");f.setLocationDetail("2층 복도 앞");
+  setup(l,f);when(ai.enabled()).thenReturn(false);
+  service.match(l);
+  var m=saved();
+  assertEquals(20,m.getLocationScore());assertEquals(5,m.getLocationDetailScore());
+  assertEquals(105,m.getTotalScore());assertEquals(105,m.getRankingScore());
+ }
  @Test void wrongFeedbackSuppressesNotification(){
   var l=item(1,"LOST");var f=item(2,"FOUND");setup(l,f);when(ai.enabled()).thenReturn(false);
   var old=new MatchResult();old.setId(10L);old.setFeedback("WRONG");when(results.findByLostIdAndFoundId(1L,2L)).thenReturn(Optional.of(old));
@@ -75,3 +85,4 @@ class RelinkMatchingTest {
   assertEquals(Map.of("building","학술정보관","floor_no",2),p.get("place"));assertEquals("전자기기/이어폰",p.get("category_code"));assertEquals(25,AiGateway.CONFIG.get("name_weight"));
  }
 }
+
