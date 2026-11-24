@@ -1662,6 +1662,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
           <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
             {i.type === "FOUND" ? "습득물" : "분실물"}
           </span>
+          {i.anonymous && <span className="badge muted">익명 작성</span>}
           <h1>{i.title}</h1>
           <dl>
             {[
