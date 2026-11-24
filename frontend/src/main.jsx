@@ -78,6 +78,8 @@ function App() {
     document.documentElement.dataset.theme = darkMode ? "dark" : "light";
     try { localStorage.setItem("relink-theme", darkMode ? "dark" : "light"); } catch {}
   }, [darkMode]);
+  const [heroSlide, setHeroSlide] = useState(0);
+  useEffect(() => { const timer = setInterval(() => setHeroSlide(v => (v + 1) % 3), 10000); return () => clearInterval(timer); }, []);
   const [termsPreviewRequested] = useState(() => new URLSearchParams(window.location.search).get("terms") === "preview");
   useEffect(() => { if (socialMode) window.history.replaceState(null, "", window.location.pathname); }, [socialMode]);
   const [routeId, setRouteId] = useState(null),
@@ -410,24 +412,14 @@ function App() {
             {page === "home" && (
               <div className="home-layout">
                 <div>
-                  <section className="hero">
-                    <div>
-                      <span className="eyebrow">
-                        우리의 대학생활을 연결하다
-                      </span>
-                      <h1>
-                        더 편리한 대학생활,
-                        <br />
-                        Campus Link에서 시작하세요.
-                      </h1>
-                      <p>
-                        필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.
-                      </p>
-                      <button className="primary" onClick={() => go("lost")}>
-                        내 물건 찾으러 가기 <ArrowRight size={17} />
-                      </button>
+                  <section className={"hero hero-slide hero-slide-" + heroSlide}>
+                    <div className="hero-copy">
+                      <span className="eyebrow">{["우리 캠퍼스의 연결 공간", "새로운 기회를 발견하세요", "잃어버린 물건을 함께 찾아요"][heroSlide]}</span>
+                      <h1>{["더 편리한 대학생활, Campus Link에서 시작하세요.", "공모전부터 캠퍼스 이벤트까지 한눈에.", "분실물과 습득물, 함께 찾으면 더 빨라요."][heroSlide]}</h1>
+                      <p>{["필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.", "나에게 맞는 행사와 팀원을 발견해보세요.", "사진과 특징을 등록하고 연결을 시작해보세요."][heroSlide]}</p>
+                      <button className="primary" onClick={() => go(["lost", "opps", "lost"][heroSlide])}>{["내 물건 찾으러 가기", "공모전·이벤트 확인하기", "분실물 게시판 보기"][heroSlide]} <ArrowRight size={17} /></button>
+                      <div className="hero-dots" aria-label="배너 페이지">{[0,1,2].map(n=><button key={n} aria-label={`배너 ${n+1}`} aria-current={heroSlide===n?"true":undefined} onClick={()=>setHeroSlide(n)} />)}</div>
                     </div>
-                    <Campus />
                   </section>
                   <div className="shortcuts">
                     {navs.slice(1, 5).map(([p, t, I]) => (
@@ -1179,7 +1171,7 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
+const statusLabel = { ACTIVE: "찾는 중", MATCHED: "전달 완료", RETURNED: "전달 완료", RESOLVED: "전달 완료" };
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
