@@ -101,7 +101,7 @@ function App() {
     localStorage.setItem("relink-theme", theme);
   }, [theme]);
   useEffect(() => {
-    const timer = window.setInterval(() => setHeroSlide((slide) => (slide + 1) % 4), 9000);
+    const timer = window.setInterval(() => setHeroSlide((slide) => (slide + 1) % 4), 10000);
     return () => window.clearInterval(timer);
   }, []);
   const [writeOpen, setWriteOpen] = useState(false);
@@ -562,7 +562,6 @@ function App() {
                       </button>
                     ))}
                   </section>
-                  <CampusMap university={user?.university} />
                   <section className="panel mint">
                     <h3>물건을 찾는 새로운 방법</h3>
                     <p>
@@ -576,6 +575,7 @@ function App() {
                       분실물 신고하기 <ArrowRight size={16} />
                     </button>
                   </section>
+                  <CampusMap university={user?.university || "연성대학교"} />
                 </div>
               </div>
             )}
@@ -1085,6 +1085,7 @@ function ItemRow({ item: i, open }) {
         <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
           {i.type === "FOUND" ? "습득물" : "분실 신고"}
         </span>
+        {i.anonymous && <span className="badge muted">익명 게시글</span>}
         {i.status !== "ACTIVE" && statusLabel[i.status] && (
           <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{statusLabel[i.status]}</span>
         )}
@@ -1231,7 +1232,7 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
+const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "전달 완료", RESOLVED: "종료" };
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
@@ -1241,6 +1242,7 @@ function Register({ type, onDone, cancel, initial }) {
   const manualColor = useRef(0);
   const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
   const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
+  const [anonymous,setAnonymous]=useState(Boolean(initial?.anonymous));
   const firstCat = codes.categories[0]?.name || "";
   const [category, setCategory] = useState(initial?.category || firstCat),
     [subcategory, setSubcategory] = useState(initial?.subcategory || codes.categories[0]?.subs[0] || ""),
@@ -1329,6 +1331,7 @@ function Register({ type, onDone, cancel, initial }) {
       dateUncertain: type === "LOST" && dateUncertain,
       locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
+      anonymous,
       location: [building, f.location?.trim()].filter(Boolean).join(" "),
     };
     if (type === "LOST") {
@@ -1384,6 +1387,7 @@ function Register({ type, onDone, cancel, initial }) {
         subtitle="사진을 올리면 AI가 분류와 색상을 자동 입력해요. 확인 후 자유롭게 수정해주세요."
       />
       <form ref={formRef} className="panel register-form" onSubmit={submit} onChange={touched} noValidate>
+        <label className="anonymous-option"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> <span><b>익명으로 게시하기</b><small>다른 이용자에게 작성자 정보 대신 익명 게시글로 표시돼요.</small></span></label>
         <div className="form-grid">
           <div>
             <Field label="물건 사진" error={errors.imageUrl}>
@@ -1716,6 +1720,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
           <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
             {i.type === "FOUND" ? "습득물" : "분실물"}
           </span>
+          {i.anonymous && <span className="badge muted">익명 게시글</span>}
           <h1>{i.title}</h1>
           <dl>
             {[
