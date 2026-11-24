@@ -3305,3 +3305,20 @@ button.product {
   .hero-event-image, .hero-event-placeholder { opacity: .22; width: 43%; right: 2%; }
   .hero-copy { position: relative; z-index: 2; }
 }
+
+.marketplace-sold-overlay {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(16, 24, 29, .48);
+  color: #fff; font-size: 21px; font-weight: 850; letter-spacing: .04em;
+  text-shadow: 0 2px 8px rgba(0,0,0,.35);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .marketplace-sold-overlay { background: rgba(5, 10, 14, .62); color: #f5f8fa; }
+@media (max-width: 900px) {
+  .workspace { margin-left: 0; width: 100%; padding: 18px 16px; }
+  .filterbar { flex-wrap: wrap; min-width: 0; }
+  .filterbar > * { min-width: 0; }
+  .filterbar .searchbox { flex: 1 1 100%; }
+  .feed, .cards, .detail-grid { min-width: 0; max-width: 100%; }
+}
