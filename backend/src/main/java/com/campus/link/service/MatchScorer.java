@@ -28,6 +28,8 @@ public final class MatchScorer {
   long hx=x.stream().filter(w->y.stream().anyMatch(v->wordMatch(w,v))).count(),hy=y.stream().filter(w->x.stream().anyMatch(v->wordMatch(w,v))).count();
   return (double)(hx+hy)/(x.size()+y.size());
  }
+ /** Short descriptions with independently matching object and color are not penalized for polite wording or product-family qualifiers. */
+ public static double description(String a,String b){return DescriptionEvidence.sameEssentialDetails(a,b)?1:overlap(a,b);}
  /** Same name 1.0, one contains the other 0.6, otherwise common-word ratio. */
  public static double name(String a,String b){String x=norm(a),y=norm(b);if(x.isEmpty()||y.isEmpty())return 0;if(x.equals(y))return 1;if(x.contains(y)||y.contains(x))return .6;return Math.min(.6,overlap(a,b));}
 
@@ -91,7 +93,7 @@ public final class MatchScorer {
  public static Optional<Components> score(LostItem lost,LostItem found,int maxDays,Map<String,String> colorGroups){
   if(norm(lost.getCategory()).isEmpty()||!norm(lost.getCategory()).equals(norm(found.getCategory())))return Optional.empty();
   var d=days(lost,found,maxDays);if(d.isEmpty())return Optional.empty();
-  return Optional.of(new Components(name(lost.getTitle(),found.getTitle()),place(lost,found),lost.isDateUncertain()?0:date(d.getAsLong()),category(lost,found),color(lost.getColor(),found.getColor(),colorGroups),overlap(lost.getDescription(),found.getDescription())));
+  return Optional.of(new Components(name(lost.getTitle(),found.getTitle()),place(lost,found),lost.isDateUncertain()?0:date(d.getAsLong()),category(lost,found),color(lost.getColor(),found.getColor(),colorGroups),description(lost.getDescription(),found.getDescription())));
  }
 }
 
