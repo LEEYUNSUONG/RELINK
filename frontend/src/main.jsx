@@ -464,7 +464,7 @@ function App() {
                     action={() => go("market")}
                     actionText="전체 보기"
                   />
-                  <div className="cards">
+                  <div className="cards home-market-cards">
                     {data.products.slice(0, 3).map((p) => (
                       <Product
                         key={p.id}
@@ -1789,7 +1789,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
 }
 function Product({ p, open }) {
   return (
-    <button className="product panel" onClick={open}>
+    <button className="product panel home-market-card" onClick={open}>
       <div className="product-art">
         {p.imageUrl ? (
           <img src={p.imageUrl} alt={p.title} />
