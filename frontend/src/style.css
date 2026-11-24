@@ -3442,3 +3442,11 @@ button.product {
   .hero-slide-content .hero-copy { z-index: 2; }
   .hero-controls { bottom: 10px; }
 }
+
+/* Ensure the animated hero track overlays the hero's decorative children. */
+.hero.hero-slider > .hero-slide-content {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.hero.hero-slider > .hero-slide-content > .hero-copy { position: relative; }
