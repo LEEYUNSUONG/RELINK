@@ -3259,3 +3259,26 @@ html[data-theme="dark"] .messages { background:#121b16; }
 html[data-theme="dark"] .detail-grid dl { background:#121b16; }
 html[data-theme="dark"] .hero, html[data-theme="dark"] .shortcuts button, html[data-theme="dark"] .toolbar, html[data-theme="dark"] .filterbar, html[data-theme="dark"] .tabs { color:#e7efe9; }
 html[data-theme="dark"] button:not(.primary):not(.secondary) { color:inherit; }
+
+/* Extend dark palette to all major page surfaces and controls */
+:root { --surface:#f7faf8; --panel:#fff; }
+html[data-theme="dark"] { --surface:#121b16; --panel:#18231d; --muted:#a1b1a7; --line:#304239; --green:#70d2a5; }
+html[data-theme="dark"] .sidebar, html[data-theme="dark"] .sidebar-note, html[data-theme="dark"] .shortcuts button,
+html[data-theme="dark"] .feed, html[data-theme="dark"] .toolbar, html[data-theme="dark"] .filterbar,
+html[data-theme="dark"] .tabs, html[data-theme="dark"] .mega, html[data-theme="dark"] .mega > div,
+html[data-theme="dark"] .profile-layout > *, html[data-theme="dark"] .profile-layout section,
+html[data-theme="dark"] .support-item, html[data-theme="dark"] .activity-row, html[data-theme="dark"] .item-row,
+html[data-theme="dark"] .product, html[data-theme="dark"] .marketplace-card, html[data-theme="dark"] .marketplace-hero,
+html[data-theme="dark"] .team-card, html[data-theme="dark"] .match-card, html[data-theme="dark"] .claim-setup,
+html[data-theme="dark"] .tip, html[data-theme="dark"] .similar-warning, html[data-theme="dark"] .auth-main,
+html[data-theme="dark"] .auth-card, html[data-theme="dark"] .terms-preview-card, html[data-theme="dark"] .modal,
+html[data-theme="dark"] .dropdown, html[data-theme="dark"] .header-write-list {
+  background-color:#18231d; color:#e7efe9; border-color:#304239;
+}
+html[data-theme="dark"] p, html[data-theme="dark"] .description, html[data-theme="dark"] .caption,
+html[data-theme="dark"] .muted, html[data-theme="dark"] dt { color:#a1b1a7; }
+html[data-theme="dark"] button:hover { background-color:#26382e; }
+html[data-theme="dark"] .primary { background:#237b58; color:#fff; }
+html[data-theme="dark"] .outline, html[data-theme="dark"] .secondary { border-color:#496353; color:#dcece2; }
+html[data-theme="dark"] .hero:not(.event-hero) { background:linear-gradient(120deg,#1d3b2d,#182c22); }
+html[data-theme="dark"] .auth-main { background:#101713; }
