@@ -3622,3 +3622,112 @@ button.product {
   color: #e6edf3;
   border-color: #344250;
 }
+
+
+/* Comprehensive dark surfaces for remaining forms, dialogs, AI registration and support areas. */
+:root[data-theme="dark"] .auth-main,
+:root[data-theme="dark"] .auth-main footer,
+:root[data-theme="dark"] .safe-campus,
+:root[data-theme="dark"] .safety-card,
+:root[data-theme="dark"] .report-panel,
+:root[data-theme="dark"] .market-ai-banner,
+:root[data-theme="dark"] .market-ai-service,
+:root[data-theme="dark"] .market-ai-card,
+:root[data-theme="dark"] .market-ai-status,
+:root[data-theme="dark"] .market-image-upload,
+:root[data-theme="dark"] .upload-box,
+:root[data-theme="dark"] .tip,
+:root[data-theme="dark"] .success,
+:root[data-theme="dark"] .error-banner,
+:root[data-theme="dark"] .notification,
+:root[data-theme="dark"] .notification.unread,
+:root[data-theme="dark"] .mega,
+:root[data-theme="dark"] .mega > div:first-child,
+:root[data-theme="dark"] .modal-shade .panel,
+:root[data-theme="dark"] .market-complete-action,
+:root[data-theme="dark"] .market-complete-dialog,
+:root[data-theme="dark"] .market-complete-panel,
+:root[data-theme="dark"] .chat-layout,
+:root[data-theme="dark"] .chat-list,
+:root[data-theme="dark"] .chat-window,
+:root[data-theme="dark"] .chat-main,
+:root[data-theme="dark"] .chat-panel,
+:root[data-theme="dark"] .messages,
+:root[data-theme="dark"] .conversation,
+:root[data-theme="dark"] .room-list,
+:root[data-theme="dark"] .chat-heading,
+:root[data-theme="dark"] .chat-composer,
+:root[data-theme="dark"] .message-input,
+:root[data-theme="dark"] .quick-replies,
+:root[data-theme="dark"] .appointment-suggestion,
+:root[data-theme="dark"] .status-banner,
+:root[data-theme="dark"] .anonymous-option {
+  background-color: #1a2530 !important;
+  color: #e6edf3 !important;
+  border-color: #344250 !important;
+}
+:root[data-theme="dark"] .auth-main {
+  background: radial-gradient(ellipse at top, #1c302d, #111820) !important;
+}
+:root[data-theme="dark"] .auth-main footer,
+:root[data-theme="dark"] footer {
+  color: #aab8c5;
+  border-color: #344250;
+}
+:root[data-theme="dark"] .upload-box,
+:root[data-theme="dark"] .market-image-upload {
+  background: #202d38 !important;
+  border-color: #526b78 !important;
+  color: #c3d3dc !important;
+}
+:root[data-theme="dark"] .market-ai-banner,
+:root[data-theme="dark"] .market-ai-service,
+:root[data-theme="dark"] .market-ai-card {
+  background: linear-gradient(135deg,#203b35,#202d38) !important;
+}
+:root[data-theme="dark"] .market-ai-banner p,
+:root[data-theme="dark"] .market-ai-service p,
+:root[data-theme="dark"] .market-ai-card p,
+:root[data-theme="dark"] .upload-box small,
+:root[data-theme="dark"] .status-banner,
+:root[data-theme="dark"] .notification small {
+  color: #b7c6ce !important;
+}
+:root[data-theme="dark"] .chat-composer input,
+:root[data-theme="dark"] .chat-composer textarea,
+:root[data-theme="dark"] .message-input input,
+:root[data-theme="dark"] .message-input textarea {
+  background: #121b24 !important;
+  color: #edf3f7 !important;
+  border-color: #3b4a58 !important;
+}
+:root[data-theme="dark"] .quick-replies button,
+:root[data-theme="dark"] .appointment-suggestion button {
+  background: #263743 !important;
+  color: #dce7ed !important;
+  border-color: #40525e !important;
+}
+:root[data-theme="dark"] .status-banner {
+  border: 1px solid #3b5960 !important;
+}
+:root[data-theme="dark"] .error-banner {
+  background: #402b2d !important;
+  color: #ffc5c5 !important;
+}
+:root[data-theme="dark"] .success {
+  background: #203b35 !important;
+  color: #b9ead5 !important;
+}
+:root[data-theme="dark"] .safe-campus *,
+:root[data-theme="dark"] .safety-card *,
+:root[data-theme="dark"] .report-panel * {
+  color: inherit;
+}
+:root[data-theme="dark"] .market-complete-dialog,
+:root[data-theme="dark"] .market-complete-panel {
+  box-shadow: 0 24px 80px #0009;
+}
+:root[data-theme="dark"] .market-complete-dialog p,
+:root[data-theme="dark"] .market-complete-panel p { color: #b7c6ce !important; }
+:root[data-theme="dark"] .market-complete-dialog label,
+:root[data-theme="dark"] .market-complete-panel label { color: #e6edf3 !important; }
