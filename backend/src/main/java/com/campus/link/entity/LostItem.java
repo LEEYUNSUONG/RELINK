@@ -25,6 +25,7 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
  /** Public question shown to people who claim a found item. */
  @Column(length=200) String verificationQuestion;
  /** Background matching state: PENDING, COMPLETE. Engine: AI or RULE (fallback). */
+ @Column(nullable=false) boolean anonymous=false;
  String matchingStatus; @Column(length=500) String matchingMessage; String matchingEngine; LocalDateTime matchedAt;
  /** Who is viewing: OWNER, CLAIMANT (approved claim) or null. Set per request; hidden by default. */
  @Transient @Getter(onMethod_=@JsonIgnore) @Setter(onMethod_=@JsonIgnore) String viewer;
