@@ -93,6 +93,10 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem("relink-theme") || "light"; } catch { return "light"; } });
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("relink-theme", theme); } catch {} }, [theme]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  useEffect(() => { const timer = window.setInterval(() => setHeroIndex(i => i + 1), 10000); return () => window.clearInterval(timer); }, []);
   const [writeOpen, setWriteOpen] = useState(false);
   const [writeTarget, setWriteTarget] = useState(null);
   const writeMenuRef = useRef(null);
@@ -268,6 +272,7 @@ function App() {
               ) : (
                 <button onClick={() => go("login")}>로그인</button>
               )}
+              <button type="button" className="theme-toggle" aria-label={theme === "dark" ? "라이트 모드로 변경" : "다크 모드로 변경"} title={theme === "dark" ? "라이트 모드" : "다크 모드"} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀️" : "🌙"}</button>
               <div className="header-write" ref={writeMenuRef}>
                 <button type="button" className="primary small" aria-expanded={writeOpen} aria-haspopup="menu"
                   onClick={() => user ? setWriteOpen((open) => !open) : go("login")}>
@@ -402,25 +407,13 @@ function App() {
             {page === "home" && (
               <div className="home-layout">
                 <div>
-                  <section className="hero">
-                    <div>
-                      <span className="eyebrow">
-                        우리의 대학생활을 연결하다
-                      </span>
-                      <h1>
-                        더 편리한 대학생활,
-                        <br />
-                        Campus Link에서 시작하세요.
-                      </h1>
-                      <p>
-                        필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.
-                      </p>
-                      <button className="primary" onClick={() => go("lost")}>
-                        내 물건 찾으러 가기 <ArrowRight size={17} />
-                      </button>
-                    </div>
-                    <Campus />
-                  </section>
+                  {(() => {
+                    const eventSlides = data.opps.filter(o => o.imageUrl);
+                    const slide = eventSlides.length ? eventSlides[heroIndex % eventSlides.length] : null;
+                    return <section className={slide ? "hero event-hero" : "hero"}>
+                      {slide ? <><img className="event-hero-image" src={slide.imageUrl} alt={slide.title} /><div className="event-hero-shade" /><div className="event-hero-copy"><span className="eyebrow">CAMPUS EVENT · 공모전 · 대외활동</span><h1>{slide.title}</h1><p>{slide.summary || slide.host || "새로운 캠퍼스 기회를 확인해보세요."}</p><button className="primary" onClick={() => visit("opps", slide.id)}>행사 자세히 보기 <ArrowRight size={17}/></button><div className="event-hero-dots">{eventSlides.map((o,i)=><button key={o.id} aria-label={`배너 ${i+1}`} className={i === heroIndex % eventSlides.length ? "active" : ""} onClick={() => setHeroIndex(i - (heroIndex % eventSlides.length) + i)} />)}</div></div></> : <><div><span className="eyebrow">우리의 대학생활을 연결하다</span><h1>더 편리한 대학생활,<br/>Campus Link에서 시작하세요.</h1><p>필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.</p><button className="primary" onClick={() => go("lost")}>내 물건 찾으러 가기 <ArrowRight size={17}/></button></div><Campus/></>}
+                    </section>;
+                  })()}
                   <div className="shortcuts">
                     {navs.slice(1, 5).map(([p, t, I]) => (
                       <button key={p} onClick={() => go(p)}>
@@ -1025,6 +1018,7 @@ function ItemRow({ item: i, open }) {
         <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
           {i.type === "FOUND" ? "습득물" : "분실 신고"}
         </span>
+        {i.anonymous && <span className="badge muted">익명</span>}
         {i.status !== "ACTIVE" && statusLabel[i.status] && (
           <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{statusLabel[i.status]}</span>
         )}
@@ -1171,7 +1165,7 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
+const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "전달 완료", RESOLVED: "전달 완료" };
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
@@ -1179,6 +1173,7 @@ function Register({ type, onDone, cancel, initial }) {
   const classifyRequest = useRef(0);
   const manualCategory = useRef(0);
   const manualColor = useRef(0);
+  const [anonymous, setAnonymous] = useState(Boolean(initial?.anonymous));
   const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
   const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
   const [position, setPosition] = useState(initial?.latitude != null && initial?.longitude != null ? {latitude: Number(initial.latitude), longitude: Number(initial.longitude)} : null);
@@ -1263,6 +1258,7 @@ function Register({ type, onDone, cancel, initial }) {
     const b = {
       ...f,
       type,
+      anonymous,
       category,
       subcategory,
       color,
@@ -1328,6 +1324,7 @@ function Register({ type, onDone, cancel, initial }) {
         subtitle="사진을 올리면 AI가 분류와 색상을 자동 입력해요. 확인 후 자유롭게 수정해주세요."
       />
       <form ref={formRef} className="panel register-form" onSubmit={submit} onChange={touched} noValidate>
+        <label className="anonymous-option"><input type="checkbox" checked={anonymous} onChange={e => setAnonymous(e.target.checked)} /> <span><b>익명으로 작성</b><small>게시글에 작성자 이름 대신 익명으로 표시돼요.</small></span></label>
         <div className="form-grid">
           <div>
             <Field label="물건 사진" error={errors.imageUrl}>
