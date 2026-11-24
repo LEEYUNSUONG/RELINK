@@ -127,9 +127,11 @@ header {
   align-items: center;
   gap: 9px;
   background: #f3f7f9;
-  border-radius: 25px;
+  border-radius: 24px;
   padding: 0 15px;
-  max-width: 420px;
+  max-width: 760px;
+  min-width: 0;
+  min-height: 46px;
   margin: auto;
   flex: 1;
   color: #7a8c9e;
@@ -137,8 +139,10 @@ header {
 .top-search input {
   border: 0;
   background: none;
-  padding: 11px 0;
-  min-width: 80px;
+  padding: 13px 0;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 .header-actions {
   display: flex;
@@ -512,6 +516,62 @@ header {
 }
 .product strong {
   font-size: 19px;
+}
+.home-market-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+}
+.home-market-card .product-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 155px;
+  flex: 0 0 155px;
+  min-width: 0;
+  overflow: hidden;
+}
+.home-market-card .product-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.home-market-card .badge {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.home-market-card h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 0;
+  margin: 10px 0 5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.home-market-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 0 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.home-market-card strong {
+  display: block;
+  margin-top: auto;
+  white-space: nowrap;
 }
 .map-card {
   background: repeating-linear-gradient(
@@ -2267,8 +2327,9 @@ button.product {
 .marketplace-card:hover { background: #fff; transform: translateY(-3px); border-color: #badacb; box-shadow: 0 12px 28px #254c3e15; }
 .marketplace-card-media { position: relative; overflow: hidden; }
 .marketplace-card .product-photo, .marketplace-card .product-art {
-  display: block; width: 100%; height: 183px; margin: 0; border-radius: 0; object-fit: cover;
+  display: block; width: 100%; height: 183px; margin: 0; border-radius: 0; object-fit: contain;
 }
+.marketplace-card .product-photo { background: #f4f8f7; }
 .marketplace-card .product-art { display: grid; place-items: center; background: linear-gradient(125deg,#f0f7f2,#e8f1ec); }
 .marketplace-item-status {
   position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800;

@@ -1285,7 +1285,9 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
               </button>
             ))}
           </div>
-          {!filtered.length && <Empty />}
+          {!filtered.length && <Empty text={items.length
+            ? "검색 조건에 맞는 공모전·이벤트가 없어요."
+            : "아직 수집된 공모전·이벤트가 없어요. 공식 공고 데이터를 연동하면 이곳에 표시됩니다."} />}
         </>
       )}
     </>
