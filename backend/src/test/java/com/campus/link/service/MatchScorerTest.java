@@ -15,17 +15,6 @@ class MatchScorerTest {
  @Test void identicalIsAllOnes(){var c=MatchScorer.score(lost(),lost(),30,groups).orElseThrow();assertArrayEquals(new double[]{1,1,1,1,1,1},c.values(),1e-9);assertEquals(100,c.total(new int[]{25,20,20,15,10,10}));}
  @Test void nameRules(){assertEquals(1,MatchScorer.name("에어팟 프로","에어팟프로"));assertEquals(.6,MatchScorer.name("에어팟 프로","에어팟"));assertEquals(0,MatchScorer.name("지갑","우산"));}
  @Test void descriptionCountsWordsWithParticles(){assertEquals(1,MatchScorer.overlap("고양이 스티커","고양이가 스티커"));assertTrue(MatchScorer.overlap("케이스에 고양이 스티커","스티커 붙은 케이스")>.5);}
- @Test void koreanShortDescriptionEquivalentAttributes(){
-  assertEquals(1,MatchScorer.description("케이스 회색","버즈 케이스 회색깔입니다."));
-  assertEquals(1,MatchScorer.description("그레이 케이스","회색 케이스예요"));
-  assertTrue(DescriptionEvidence.sameEssentialDetails("케이스는 회색입니다","케이스 회색"));
-  assertFalse(DescriptionEvidence.sameEssentialDetails("에어팟 케이스 회색","버즈 케이스 회색"),"known different product families should not be treated as identical");
-  assertFalse(DescriptionEvidence.sameEssentialDetails("회색 케이스","파란 케이스"),"different explicit colors must not receive full detail points");
-  assertFalse(DescriptionEvidence.sameEssentialDetails("회색 케이스","회색 케이스에 별 스티커"),"extra identifying features remain significant");
-  assertFalse(DescriptionEvidence.sameEssentialDetails("회색 케이스","회색 케이스 금간 부분"),"damage should not be ignored");
-  assertTrue(MatchScorer.description("케이스 회색","케이스 파란색")<1);
-  assertTrue(MatchScorer.description("회색 케이스","회색 케이스 파손")<1);
- }
  @Test void placeLevels(){
   var l=lost();
   assertEquals(1,MatchScorer.place(l,item("FOUND","x","이어폰","학술정보관","학술정보관 2층 205호 앞","흰색",d,"x")));

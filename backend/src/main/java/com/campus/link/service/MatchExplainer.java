@@ -71,8 +71,7 @@ public final class MatchExplainer {
   reasons.add(new Reason("color","색상",m.getColorScore(),w[4],col,ct,color>=.99?"같은 색":color>0?"비슷한 색":"다른 색"));
 
   String del=textLevel(desc,aiText);
-  String descriptionMeasure=DescriptionEvidence.sameEssentialDetails(lost.getDescription(),found.getDescription())?"물건 부위·색상 일치도":aiText?"의미 유사도":"단어 일치도";
-  reasons.add(new Reason("description","특이사항",m.getDescriptionScore(),w[5],del,"특이사항 설명의 "+descriptionMeasure+" "+Math.round(desc*100)+"/100 · "+textWord(del)+".",brief("특이사항",del)));
+  reasons.add(new Reason("description","특이사항",m.getDescriptionScore(),w[5],del,"특이사항 설명의 "+measure+" "+Math.round(desc*100)+"/100 · "+textWord(del)+".",brief("특이사항",del)));
 
   boolean detailed=lost.getLocationDetail()!=null&&!lost.getLocationDetail().isBlank()&&found.getLocationDetail()!=null&&!found.getLocationDetail().isBlank();
   boolean sameDetail=m.getLocationDetailScore()>0;

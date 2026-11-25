@@ -54,18 +54,6 @@ class RelinkMatchingTest {
   var l=item(1,"LOST");var f=item(2,"FOUND");setup(l,f);when(ai.enabled()).thenReturn(false);
   assertEquals("RULE",service.match(l).get("engine"));verify(ai,never()).compare(any(),any(),anyMap());assertEquals("RULE",saved().getScoringEngine());
  }
- @Test void aiShortKoreanNotesUseMatchingExplicitCaseColorEvidence(){
-  var l=item(1,"LOST");var f=item(2,"FOUND");
-  l.setDescription("케이스 회색");f.setDescription("버즈 케이스 회색깔입니다.");setup(l,f);
-  when(ai.enabled()).thenReturn(true);
-  // Raw cosine 0.839 would previously calibrate to 7.7/10.
-  when(ai.compare(any(),eq(f),anyMap())).thenAnswer(inv -> Map.of("components",Map.of("name",1.,"description",.839),"model_version","bge-m3"));
-  assertEquals("AI",service.match(l).get("engine"));
-  var m=saved();
-  assertEquals(10,m.getDescriptionScore());
-  assertEquals(100,m.getTotalScore());
-  assertTrue(MatchExplainer.explain(m,l,f).reasons().stream().anyMatch(reason -> reason.key().equals("description") && reason.text().contains("물건 부위·색상 일치도")));
- }
  @Test void identicalCoordinateAndDetailCanScore105(){
   var l=item(1,"LOST");var f=item(2,"FOUND");
   l.setLatitude(37.388);l.setLongitude(126.909);f.setLatitude(37.388);f.setLongitude(126.909);

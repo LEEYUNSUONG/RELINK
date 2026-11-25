@@ -47,7 +47,7 @@ if (!(Test-Path $python)) { throw 'Run python -m venv .venv and install ai/requi
 if ($Action -eq 'ai') { & $python -m uvicorn app:app --app-dir ai --host 127.0.0.1 --port $settings.AiPort; exit $LASTEXITCODE }
 if (!(Test-Path 'release/relink.jar')) { throw 'Build the backend and copy its jar to release/relink.jar first.' }
 Start-OwnedProcess 'ai' $python "-m uvicorn app:app --app-dir ai --host 127.0.0.1 --port $($settings.AiPort)"
-Start-OwnedProcess 'web' (Get-Command java.exe).Source '-jar release/relink.jar --app.examples=true'
+Start-OwnedProcess 'web' (Get-Command java.exe).Source '-jar release/relink.jar --app.examples=false'
 Write-Host "Website: http://127.0.0.1:$($settings.ServerPort)"
 Write-Host "AI health: $env:AI_URL/health"
 Write-Host 'Allow time for model loading. Logs are in .local.'

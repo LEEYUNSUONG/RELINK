@@ -25,6 +25,8 @@ import {
   RefreshCw,
   Lock,
   Shield,
+  Moon,
+  Sun,
 } from "lucide-react";
 import "./style.css";
 import LocationMapPicker from "./LocationMapPicker";
@@ -93,6 +95,16 @@ function App() {
     [type, setType] = useState("LOST"),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [theme, setTheme] = useState(() => localStorage.getItem("relink-theme") === "dark" ? "dark" : "light");
+  const [heroSlide, setHeroSlide] = useState(0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("relink-theme", theme);
+  }, [theme]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setHeroSlide((slide) => (slide + 1) % 4), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [writeOpen, setWriteOpen] = useState(false);
   const [writeTarget, setWriteTarget] = useState(null);
   const writeMenuRef = useRef(null);
@@ -246,6 +258,9 @@ function App() {
               />
             </form>
             <div className="header-actions">
+              <button className="theme-toggle" type="button" aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"} title={theme === "dark" ? "라이트 모드" : "다크 모드"} onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>
+                {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
               <button aria-label="저장 목록" onClick={() => protect("saved")}>
                 <Bookmark size={20} />
               </button>
@@ -402,25 +417,61 @@ function App() {
             {page === "home" && (
               <div className="home-layout">
                 <div>
-                  <section className="hero">
-                    <div>
-                      <span className="eyebrow">
-                        우리의 대학생활을 연결하다
-                      </span>
-                      <h1>
-                        더 편리한 대학생활,
-                        <br />
-                        Campus Link에서 시작하세요.
-                      </h1>
-                      <p>
-                        필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.
-                      </p>
-                      <button className="primary" onClick={() => go("lost")}>
-                        내 물건 찾으러 가기 <ArrowRight size={17} />
-                      </button>
+                  <section className={"hero hero-slider hero-slide-" + heroSlide} aria-roledescription="carousel" aria-label="Campus Link 주요 소식">
+                    <div className={"hero-slide-content" + (heroSlide > 0 ? " hero-with-photo" : "")} key={heroSlide}>
+                      {heroSlide === 0 && (
+                        <>
+                          <div className="hero-copy">
+                            <span className="eyebrow">우리의 대학생활을 연결하다</span>
+                            <h1>더 편리한 대학생활,<br />Campus Link에서 시작하세요.</h1>
+                            <p>필요한 물건부터 새로운 기회까지, 한곳에서 만나보세요.</p>
+                            <button className="primary" onClick={() => go("lost")}>내 물건 찾으러 가기 <ArrowRight size={17} /></button>
+                          </div>
+                          <Campus />
+                        </>
+                      )}
+                      {heroSlide === 1 && (
+                        <>
+                          <img className="hero-slide-photo" src="/images/banners/banner-events.webp" alt="대학 캠퍼스 행사 현장" />
+                          <div className="hero-copy">
+                            <span className="eyebrow">CAMPUS EVENTS & CONTESTS</span>
+                            <h1>교내 행사와 공모전,<br/>새로운 기회를 만나보세요.</h1>
+                            <p>축제와 교내 프로그램, 도전해 볼 만한 공모전 소식을 모았어요.</p>
+                            <button className="primary" onClick={() => go("opps")}>행사·공모전 보기 <ArrowRight size={17}/></button>
+                          </div>
+                        </>
+                      )}
+                      {heroSlide === 2 && (
+                        <>
+                          <img className="hero-slide-photo" src="/images/banners/banner-team.webp" alt="캠퍼스에서 함께 프로젝트를 준비하는 학생들" />
+                          <div className="hero-copy">
+                            <span className="eyebrow">CAMPUS PROJECT & STUDY</span>
+                            <h1>좋은 아이디어를<br/>함께 현실로 만들어요.</h1>
+                            <p>스터디와 프로젝트, 공모전에 함께할 팀원을 찾아보세요.</p>
+                            <button className="primary" onClick={() => go("teams")}>팀 모집 둘러보기 <ArrowRight size={17}/></button>
+                          </div>
+                        </>
+                      )}
+                      {heroSlide === 3 && (
+                        <>
+                          <img className="hero-slide-photo" src="/images/banners/banner-opportunities.webp" alt="대학생활에 도움이 되는 학업과 진로 기회를 상징하는 캠퍼스 전경" />
+                          <div className="hero-copy">
+                            <span className="eyebrow">SCHOLARSHIPS & OPPORTUNITIES</span>
+                            <h1>장학금부터 대외활동까지,<br/>유용한 정보를 놓치지 마세요.</h1>
+                            <p>대학생활에 도움이 되는 장학·진로·대외활동 정보를 확인하세요.</p>
+                            <button className="primary" onClick={() => go("opps")}>대학생 기회 살펴보기 <ArrowRight size={17}/></button>
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <Campus />
                   </section>
+                  <div className="hero-controls" aria-label="배너 탐색">
+                    <button type="button" className="hero-arrow" aria-label="이전 배너" onClick={() => setHeroSlide((s) => (s + 3) % 4)}>‹</button>
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <button key={index} type="button" aria-label={["기본 소개 배너", "행사·공모전 배너", "팀 프로젝트 배너", "장학금·대외활동 배너"][index]} className={"hero-dot " + (heroSlide === index ? "active" : "")} onClick={() => setHeroSlide(index)} />
+                    ))}
+                    <button type="button" className="hero-arrow" aria-label="다음 배너" onClick={() => setHeroSlide((s) => (s + 1) % 4)}>›</button>
+                  </div>
                   <div className="shortcuts">
                     {navs.slice(1, 5).map(([p, t, I]) => (
                       <button key={p} onClick={() => go(p)}>
@@ -502,7 +553,6 @@ function App() {
                       </button>
                     ))}
                   </section>
-                  <CampusMap university={user?.university} />
                   <section className="panel mint">
                     <h3>물건을 찾는 새로운 방법</h3>
                     <p>
@@ -516,6 +566,7 @@ function App() {
                       분실물 신고하기 <ArrowRight size={16} />
                     </button>
                   </section>
+                  <CampusMap university={user?.university || "연성대학교"} />
                 </div>
               </div>
             )}
@@ -589,6 +640,7 @@ function App() {
                 user={user}
                 refresh={refresh}
                 login={() => go("login")}
+                chat={chat}
               />
             )}
             {page === "chat" && user && (
@@ -599,8 +651,10 @@ function App() {
                 user={user}
                 products={data.products}
                 activities={data.opps}
+                teams={data.teams}
                 goProduct={(id) => visit("market", id)}
                 goActivity={(id) => visit("opps", id)}
+                goTeam={(id) => visit("teams", id)}
               />
             )}
             {page === "settings" && user && (
@@ -1025,16 +1079,19 @@ function ItemRow({ item: i, open }) {
         <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
           {i.type === "FOUND" ? "습득물" : "분실 신고"}
         </span>
-        {i.status !== "ACTIVE" && statusLabel[i.status] && (
-          <span className={"badge " + (i.status === "RETURNED" ? "purple" : "muted")}>{statusLabel[i.status]}</span>
+        {i.anonymous && <span className="badge muted">익명 게시글</span>}
+        {i.status !== "ACTIVE" && (
+          <span className={"badge " + (["RETURNED", "RESOLVED"].includes(i.status) ? "purple" : "muted")}>{statusLabel(i)}</span>
         )}
         <h3>{i.title}</h3>
         <p>{i.description}</p>
-        <small>
+        <small className="lost-item-meta">
+          <span>작성자 · {i.authorName || (i.anonymous ? "익명" : "캠퍼스 사용자")}</span>
+          <span>·</span>
           <MapPin size={12} />
           {i.location}
           <span>·</span>
-          {i.itemDate}
+          {i.itemDate || "날짜 미상"}
         </small>
       </div>
       <ChevronRight size={17} />
@@ -1171,7 +1228,13 @@ function useCodes() {
   }, []);
   return codes;
 }
-const statusLabel = { ACTIVE: "찾는 중", MATCHED: "주인 확인됨", RETURNED: "반환 완료", RESOLVED: "종료" };
+const statusLabel = (item) => {
+  if (item.status === "ACTIVE") return "찾는 중";
+  if (item.status === "MATCHED") return "주인 확인됨";
+  if (item.type === "LOST" && ["RETURNED", "RESOLVED"].includes(item.status)) return "습득완료";
+  if (item.type === "FOUND" && ["RETURNED", "RESOLVED"].includes(item.status)) return "전달 완료";
+  return item.status || "상태 미정";
+};
 function Register({ type, onDone, cancel, initial }) {
   const codes = useCodes();
   const revision = useRef(0);
@@ -1181,6 +1244,7 @@ function Register({ type, onDone, cancel, initial }) {
   const manualColor = useRef(0);
   const [dateUncertain,setDateUncertain]=useState(initial?.dateUncertain || false);
   const [locationUncertain,setLocationUncertain]=useState(initial?.locationUncertain || false);
+  const [anonymous,setAnonymous]=useState(Boolean(initial?.anonymous));
   const [position, setPosition] = useState(initial?.latitude != null && initial?.longitude != null ? {latitude: Number(initial.latitude), longitude: Number(initial.longitude)} : null);
   const firstCat = codes.categories[0]?.name || "";
   const [category, setCategory] = useState(initial?.category || firstCat),
@@ -1270,6 +1334,7 @@ function Register({ type, onDone, cancel, initial }) {
       dateUncertain: type === "LOST" && dateUncertain,
       locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
+      anonymous,
       latitude: position?.latitude ?? null,
       longitude: position?.longitude ?? null,
       locationDetail: f.locationDetail?.trim() || null,
@@ -1328,6 +1393,7 @@ function Register({ type, onDone, cancel, initial }) {
         subtitle="사진을 올리면 AI가 분류와 색상을 자동 입력해요. 확인 후 자유롭게 수정해주세요."
       />
       <form ref={formRef} className="panel register-form" onSubmit={submit} onChange={touched} noValidate>
+        <label className="anonymous-option"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> <span><b>익명으로 게시하기</b><small>다른 이용자에게 작성자 정보 대신 익명 게시글로 표시돼요.</small></span></label>
         <div className="form-grid">
           <div>
             <Field label="물건 사진" error={errors.imageUrl}>
@@ -1657,7 +1723,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
       <button className="text-button" onClick={back}>
         ← 목록으로
       </button>
-      <div className="detail-grid panel">
+      <div className="detail-grid panel post-detail-shell lost-post-detail">
         <div className="detail-image">
           <Thumb item={i} />
         </div>
@@ -1665,6 +1731,11 @@ function Detail({ item: i, user, onResolve, back, open }) {
           <span className={"badge " + (i.type === "FOUND" ? "gold" : "")}>
             {i.type === "FOUND" ? "습득물" : "분실물"}
           </span>
+          {i.anonymous && <span className="badge muted">익명 게시글</span>}
+          <div className="lost-post-author">
+            <span className="lost-post-author-avatar">{i.authorImage && !i.anonymous ? <img src={i.authorImage} alt="작성자 프로필" /> : <UserRound size={20} />}</span>
+            <span><small>작성자</small><strong>{i.authorName || (i.anonymous ? "익명" : "캠퍼스 사용자")}</strong></span>
+          </div>
           <h1>{i.title}</h1>
           <dl>
             {[
@@ -1674,7 +1745,7 @@ function Detail({ item: i, user, onResolve, back, open }) {
               ...(i.latitude != null && i.longitude != null ? [["지도 좌표", <a href={`https://www.openstreetmap.org/?mlat=${Number(i.latitude)}&mlon=${Number(i.longitude)}#map=18/${Number(i.latitude)}/${Number(i.longitude)}`} target="_blank" rel="noopener noreferrer">지도에서 선택 위치 보기</a>]] : []),
               ["날짜", i.itemDateFrom ? i.itemDateFrom + " ~ " + i.itemDate + " (추정 기간)" : i.itemDate],
               ...(i.altBuildings ? [["다른 장소 후보", i.altBuildings.split(",").join(", ")]] : []),
-              ["상태", statusLabel[i.status] || i.status],
+              ["상태", statusLabel(i)],
               ...(mine && i.type === "FOUND"
                 ? [
                     ["확인 질문", i.verificationQuestion || "(기본 질문 사용)"],

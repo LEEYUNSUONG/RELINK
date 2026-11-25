@@ -3,7 +3,7 @@ import com.fasterxml.jackson.annotation.*;
 import jakarta.persistence.*; import lombok.*; import java.time.*;
 @Entity @Data @NoArgsConstructor public class LostItem {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
- Long userId; String type; String title; String category; String subcategory; String location; String building; String color;
+ @Getter(onMethod_=@JsonIgnore) Long userId; Boolean anonymous=false; String type; String title; String category; String subcategory; String location; String building; String color;
  /** Map pin in WGS84 degrees. Null for legacy posts and unknown locations. */
  Double latitude; Double longitude;
  /** Optional text describing the exact spot, independent from the general item description. */
@@ -26,10 +26,12 @@ import jakarta.persistence.*; import lombok.*; import java.time.*;
  @Column(length=200) String verificationQuestion;
  /** Background matching state: PENDING, COMPLETE. Engine: AI or RULE (fallback). */
  String matchingStatus; @Column(length=500) String matchingMessage; String matchingEngine; LocalDateTime matchedAt;
+ @Transient String authorName; @Transient String authorImage;
  /** Who is viewing: OWNER, CLAIMANT (approved claim) or null. Set per request; hidden by default. */
  @Transient @Getter(onMethod_=@JsonIgnore) @Setter(onMethod_=@JsonIgnore) String viewer;
  LocalDateTime createdAt=LocalDateTime.now();
 
+ @JsonProperty("userId") public Long visibleUserId(){return Boolean.TRUE.equals(anonymous) && !"OWNER".equals(viewer)?null:userId;}
  @JsonProperty("photoHidden") public boolean photoHidden(){return "FOUND".equals(type)&&imageUrl!=null&&!imageUrl.isBlank()&&viewer==null;}
  @JsonProperty("imageUrl") public String visibleImageUrl(){return photoHidden()?null:imageUrl;}
  @JsonProperty("hiddenFeatures") public String visibleHiddenFeatures(){return "OWNER".equals(viewer)?hiddenFeatures:null;}
