@@ -1325,7 +1325,9 @@ export function TeamsFull({
     [selected, setSelected] = useState(initialId || null),
     [roles, setRoles] = useState([""]),
     [msg, setMsg] = useState(""),
-    [manage, setManage] = useState(false);
+    [manage, setManage] = useState(false),
+    [applyOpen, setApplyOpen] = useState(false);
+  useEffect(() => { setApplyOpen(false); }, [selected]);
   const saves = useSaves(user);
   const t = items.find((t) => t.id === selected),
     applications = useLoad(user ? "/applications" : null, [items]),
@@ -1451,130 +1453,116 @@ export function TeamsFull({
   if (t)
     return (
       <>
-        <button
-          onClick={() => {
-            setSelected(null);
-            setManage(false);
-          }}
-        >
+        <button className="team-market-back" onClick={() => { setSelected(null); setManage(false); setApplyOpen(false); }}>
           <ArrowLeft size={17} />팀 목록
         </button>
-        <div className="panel post-detail-shell team-post-detail">
-          <div className="team-detail-hero">
-            <div className="team-detail-heading">
-              <div className="team-detail-status-row">
-                <span className={t.status === "CLOSED" ? "team-detail-status closed" : "team-detail-status"}>
-                  <span aria-hidden="true" className="team-detail-status-dot" />
-                  {t.status === "CLOSED" ? "모집 마감" : "팀원 모집 중"}
-                </span>
-                {t.opportunityId && <span className="team-detail-linked"><Trophy size={14} /> 공모전·이벤트 연계 팀</span>}
-              </div>
-              <h1>{t.title}</h1>
-              <div className="team-post-author">
-                <span className="team-post-author-avatar">
-                  {t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필" /> : <UserRound size={20} />}
-                </span>
-                <span><small>팀장</small><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong></span>
-              </div>
+        <div className="panel detail-grid post-detail-shell team-market-detail">
+          <div className="team-market-left">
+            <div className="team-market-art" aria-label="팀 모집 대표 이미지">
+              <span className="team-market-art-eyebrow">CAMPUS LINK · TEAM</span>
+              <div className="team-market-art-symbol"><Users size={68} strokeWidth={1.5} /></div>
+              <h2>{t.status === "CLOSED" ? "모집이 마감됐어요" : "함께할 팀원을 찾고 있어요"}</h2>
+              <p>{t.roles.split("|").filter(Boolean).slice(0, 3).join(" · ")}</p>
+              <span className="team-market-art-count">{t.recruitCount}명 모집</span>
             </div>
-            <div className="team-detail-stats" aria-label="팀 모집 정보">
-              <div className="team-detail-stat"><Users size={20} /><span>모집 인원</span><strong>{t.recruitCount}명</strong></div>
-              <div className="team-detail-stat"><CalendarDays size={20} /><span>모집 마감</span><strong>{t.deadline || "일정 미정"}</strong></div>
-              <div className="team-detail-stat"><CheckCircle2 size={20} /><span>진행 상태</span><strong>{t.status === "CLOSED" ? "마감" : "접수 중"}</strong></div>
+            <div className="team-market-leader">
+              <span className="team-post-author-avatar">
+                {t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필" /> : <UserRound size={22} />}
+              </span>
+              <span><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong><small>팀장 프로필 · 모집 글 작성자</small></span>
             </div>
           </div>
-          <section className="team-detail-section" aria-labelledby="team-introduction-title">
-            <h2 id="team-introduction-title">팀 소개</h2>
-            <p className="team-detail-description">{t.content}</p>
-          </section>
-          <section className="team-detail-section" aria-labelledby="team-roles-title">
-            <div className="team-detail-section-heading">
-              <h2 id="team-roles-title">모집 역할</h2>
-              <small>{t.roles.split("|").filter(Boolean).length}개 역할</small>
+          <div className="team-market-main">
+            <div className="team-market-badges">
+              <span className={t.status === "CLOSED" ? "team-market-status closed" : "team-market-status"}>
+                {t.status === "CLOSED" ? "모집 마감" : "모집 중"}
+              </span>
+              {t.opportunityId && <span className="team-market-event"><Trophy size={13} /> 공모전·이벤트 연계</span>}
             </div>
-            <div className="team-detail-role-list">
-              {t.roles.split("|").filter(Boolean).map((role) => (
-                <span className="team-detail-role" key={role}><Check size={14} />{role}</span>
-              ))}
-            </div>
-          </section>
-          <section className="team-detail-apply" aria-labelledby="team-apply-title">
-            <div className="team-detail-section-heading">
-              <h2 id="team-apply-title">{user?.id === t.leaderId ? "팀 관리" : "지원 및 문의"}</h2>
-              <small>{user?.id === t.leaderId ? "지원 현황을 확인하고 모집을 관리하세요." : "궁금한 점은 채팅으로 물어보거나 팀에 지원해 보세요."}</small>
-            </div>
-            {user?.id !== t.leaderId && <div className="button-row team-post-actions">
-              <button type="button" className="outline" onClick={() => user ? action(() => saves.toggle("TEAM", t.id)) : login()}>
-                <Heart size={17} fill={saves.has("TEAM", t.id) ? "currentColor" : "none"}/>
-                {saves.has("TEAM", t.id) ? "찜 해제" : "찜하기"}
-              </button>
-              <button type="button" className="primary" onClick={() => user ? action(() => chat("TEAM", t.id)) : login()}>
-                <MessageCircle size={17}/> 채팅하기
-              </button>
-            </div>}
+            <h1>{t.title}</h1>
+            <strong className="team-market-count">{t.recruitCount}명 모집</strong>
+            <section className="market-product-overview" aria-labelledby="team-market-about-title">
+              <h3 id="team-market-about-title">팀 소개</h3>
+              <div className="market-product-description">
+                <p>{t.content}</p>
+              </div>
+            </section>
+            <section className="product-trade-info team-market-role-panel" aria-labelledby="team-market-role-title">
+              <b id="team-market-role-title">모집 역할</b>
+              <div className="team-market-role-tags">
+                {t.roles.split("|").filter(Boolean).map((role) => (
+                  <span key={role} className="team-market-role"><Check size={14} />{role}</span>
+                ))}
+              </div>
+            </section>
+            <section className="market-product-facts-section" aria-labelledby="team-market-info-title">
+              <h4 id="team-market-info-title">팀 모집 정보</h4>
+              <dl className="market-product-facts">
+                <div><dt>모집 인원</dt><dd>{t.recruitCount}명</dd></div>
+                <div><dt>모집 마감일</dt><dd>{t.deadline || "마감일 미정"}</dd></div>
+                <div><dt>모집 상태</dt><dd>{t.status === "CLOSED" ? "모집 마감" : "모집 중"}</dd></div>
+                <div><dt>모집 역할</dt><dd>{t.roles.split("|").filter(Boolean).length}개 분야</dd></div>
+              </dl>
+            </section>
             {user?.id === t.leaderId ? (
-              <div className="button-row team-detail-owner-actions">
-                <button className="primary" onClick={() => setManage(true)}>
-                  <Users size={17} />지원자 관리
-                </button>
-                <button
-                  className="outline"
-                  disabled={t.status === "CLOSED"}
-                  onClick={() =>
-                    action(async () => {
-                      await api("/teams/" + t.id + "/close", { method: "POST" });
-                      refresh();
-                    })
-                  }
-                >
-                  모집 마감
-                </button>
+              <div className="team-market-actions">
+                <button className="primary team-market-primary" onClick={() => setManage(true)}><Users size={17} />지원자 관리</button>
+                <button className="outline" disabled={t.status === "CLOSED"} onClick={() =>
+                  action(async () => { await api("/teams/" + t.id + "/close", { method: "POST" }); refresh(); })
+                }>모집 마감</button>
               </div>
-            ) : mine ? (
-              <div className="team-detail-applied">
-                <p><CheckCircle2 size={18} />내 지원 상태: <strong>{
-                  { PENDING: "검토 중", ACCEPTED: "승인", REJECTED: "거절" }[mine.status]
-                }</strong></p>
-                <button
-                  className="outline"
-                  onClick={() =>
-                    action(async () => {
-                      await api("/team-members/" + mine.id, { method: "DELETE" });
-                      applications.reload();
-                    })
-                  }
-                >
-                  지원 취소
-                </button>
-              </div>
-            ) : t.status === "CLOSED" ? (
-              <p className="team-detail-closed-message">이 팀은 모집이 마감되어 지금은 지원할 수 없어요.</p>
             ) : (
-              <form className="team-detail-application-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!user) { login(); return; }
-                  const b = Object.fromEntries(new FormData(e.currentTarget));
-                  action(async () => {
-                    await api("/teams/" + t.id + "/apply", { method: "POST", body: b });
-                    applications.reload();
-                    setMsg("지원이 접수됐어요.");
-                  });
-                }}
-              >
-                <Field label="지원 역할">
-                  <select name="role">
-                    {t.roles.split("|").filter(Boolean).map((role) => <option key={role}>{role}</option>)}
-                  </select>
-                </Field>
-                <Field label="자기소개">
-                  <textarea name="introduction" maxLength={2000} rows={4} placeholder="관심 있는 역할, 경험, 참여하고 싶은 이유 등을 적어주세요." />
-                </Field>
-                <button className="primary"><Plus size={16} />팀 지원하기</button>
-              </form>
+              <>
+                <div className="team-market-actions">
+                  <button type="button" className="outline" onClick={() => user ? action(() => saves.toggle("TEAM", t.id)) : login()}>
+                    <Heart size={17} fill={saves.has("TEAM", t.id) ? "currentColor" : "none"}/>{saves.has("TEAM", t.id) ? "찜 해제" : "찜"}
+                  </button>
+                  <button type="button" className="outline" onClick={() => user ? action(() => chat("TEAM", t.id)) : login()}>
+                    <MessageCircle size={17} />채팅하기
+                  </button>
+                  {!mine && <button type="button" className="primary team-market-primary" disabled={t.status === "CLOSED"}
+                    onClick={() => user ? setApplyOpen((open) => !open) : login()}>
+                    <Users size={17} />{applyOpen ? "지원서 닫기" : "팀 지원하기"}
+                  </button>}
+                </div>
+                {mine ? (
+                  <div className="team-market-apply-status">
+                    <p><CheckCircle2 size={18} />내 지원 상태: <strong>{
+                      { PENDING: "검토 중", ACCEPTED: "승인", REJECTED: "거절" }[mine.status]
+                    }</strong></p>
+                    <button className="outline" onClick={() => action(async () => {
+                      await api("/team-members/" + mine.id, { method: "DELETE" }); applications.reload();
+                    })}>지원 취소</button>
+                  </div>
+                ) : t.status === "CLOSED" ? (
+                  <p className="team-market-closed-note">이 팀은 모집이 마감되어 지금은 지원할 수 없어요.</p>
+                ) : applyOpen && (
+                  <form className="team-market-apply-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!user) { login(); return; }
+                      const body = Object.fromEntries(new FormData(e.currentTarget));
+                      action(async () => {
+                        await api("/teams/" + t.id + "/apply", { method: "POST", body });
+                        applications.reload();
+                        setApplyOpen(false);
+                        setMsg("지원이 접수됐어요.");
+                      });
+                    }}>
+                    <h3>팀 지원서 작성</h3>
+                    <Field label="지원 역할">
+                      <select name="role">{t.roles.split("|").filter(Boolean).map((role) => <option key={role}>{role}</option>)}</select>
+                    </Field>
+                    <Field label="자기소개">
+                      <textarea name="introduction" maxLength={2000} rows={4} placeholder="경험이나 참여하고 싶은 이유를 적어주세요." />
+                    </Field>
+                    <button className="primary"><Check size={16} />지원서 제출</button>
+                  </form>
+                )}
+              </>
             )}
             <Banner text={msg} />
-          </section>
+          </div>
         </div>
         {manage && (
           <section className="panel">
@@ -1633,38 +1621,26 @@ export function TeamsFull({
       <Title
         description="함께할 팀원을 만나보세요."
         actions={
-          <button
-            className="primary"
-            onClick={() => (user ? setCreate(true) : login())}
-          >
+          <button className="primary" onClick={() => (user ? setCreate(true) : login())}>
             <Plus size={16} />팀 만들기
           </button>
         }
-      >
-        팀 모집
-      </Title>
-      <div className="cards">
-        {items.map((t) => (
-          <article className="panel activity-card team-list-card" key={t.id}>
-            <button type="button" className="team-list-open" onClick={() => setSelected(t.id)}>
-              <span className="badge">{t.status === "CLOSED" ? "마감" : "모집 중"}</span>
-              <h3>{t.title}</h3>
-              <span className="team-card-author">작성자 · {t.anonymous ? "익명" : t.leaderName || "팀장"}</span>
-              <p>{t.content.slice(0, 100)}</p>
-              <small>{t.roles.split("|").join(" · ")} / {t.recruitCount}명</small>
-            </button>
-            {user?.id !== t.leaderId && <div className="team-card-actions">
-              <button type="button" className="outline" onClick={() => user ? action(() => saves.toggle("TEAM", t.id)) : login()}>
-                <Heart size={16} fill={saves.has("TEAM", t.id) ? "currentColor" : "none"}/>{saves.has("TEAM", t.id) ? "찜 해제" : "찜하기"}
-              </button>
-              <button type="button" className="primary" onClick={() => user ? action(() => chat("TEAM", t.id)) : login()}>
-                <MessageCircle size={16}/>채팅하기
-              </button>
-            </div>}
-          </article>
+      >팀 모집</Title>
+      <div className="cards team-market-list">
+        {items.map((team) => (
+          <button type="button" className="panel team-market-card" key={team.id}
+            onClick={() => { setSelected(team.id); setManage(false); setApplyOpen(false); }}>
+            <span className={team.status === "CLOSED" ? "team-market-card-status closed" : "team-market-card-status"}>
+              {team.status === "CLOSED" ? "마감" : "모집 중"}
+            </span>
+            <h3>{team.title}</h3>
+            <small className="team-market-card-author">작성자 · {team.anonymous ? "익명" : team.leaderName || "팀장"}</small>
+            <p>{team.content.slice(0, 100)}</p>
+            <small className="team-market-card-meta">{team.roles.split("|").filter(Boolean).join(" · ")} / {team.recruitCount}명</small>
+          </button>
         ))}
       </div>
-      <Banner text={msg}/>
+      <Banner text={msg} />
       {!items.length && <Empty />}
     </>
   );

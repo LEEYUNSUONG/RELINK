@@ -4293,3 +4293,115 @@ button.product {
 :root[data-theme="dark"] .team-detail-role { background: #25453b; border-color: #3a6654; color: #b5efd2; }
 :root[data-theme="dark"] .team-detail-linked { background: #2b423b; color: #b2dfcd; border-color: #416457; }
 :root[data-theme="dark"] .team-post-detail .team-detail-description { color: #bfced6; }
+
+/* Team recruitment: compact market-style list and two-column detail. */
+.team-market-list { align-items: start; }
+.team-market-card {
+  display:flex; flex-direction:column; align-items:flex-start;
+  min-width:0; min-height:185px; width:100%; margin:0;
+  padding:22px 24px; text-align:left; border-radius:12px;
+  background:#fff; border:1px solid #e0e9e8;
+  transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.team-market-card:hover { background:#fff; border-color:#a7d4bf; box-shadow:0 8px 23px #16442c12; transform:translateY(-2px); }
+.team-market-card:focus-visible { outline:3px solid #8bd1b4; outline-offset:2px; }
+.team-market-card-status {
+  display:inline-flex; align-items:center; width:max-content;
+  padding:4px 9px; border-radius:5px; font-size:11px; font-weight:750;
+  background:#e4f5eb; color:#208365;
+}
+.team-market-card-status.closed { background:#eff2f3; color:#677987; }
+.team-market-card h3 { font-size:15px; margin:11px 0 6px; line-height:1.4; }
+.team-market-card-author { font-size:12px; color:#788c98; }
+.team-market-card p {
+  font-size:13px; margin:10px 0; line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; color:#617889;
+}
+.team-market-card-meta { font-size:12px; color:#6c8694; margin-top:auto; padding-top:4px; }
+.team-market-back { margin:3px 0 8px; padding:9px 12px; border-radius:9px; background:#edf5f1; color:#32594d; }
+.team-market-detail {
+  display:grid; grid-template-columns:minmax(0, 40%) minmax(0, 1fr);
+  align-items:start; gap:clamp(24px, 2.5vw, 42px); padding:clamp(20px, 2.5vw, 34px);
+}
+.team-market-left, .team-market-main { min-width:0; }
+.team-market-art {
+  position:relative; isolation:isolate; overflow:hidden;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-height:350px; padding:32px; text-align:center;
+  background:linear-gradient(145deg,#eaf5f0,#f4f8f7 55%,#dcece5);
+  border:1px solid #e3eeeb; border-radius:14px;
+}
+.team-market-art::before, .team-market-art::after {
+  content:""; position:absolute; z-index:-1; border:1px solid #c7e3d5;
+  border-radius:50%; width:250px; height:250px; opacity:.7;
+}
+.team-market-art::before { top:-155px; left:-110px; }
+.team-market-art::after { bottom:-185px; right:-110px; width:340px; height:340px; }
+.team-market-art-eyebrow { position:absolute; top:24px; left:24px; color:#669786; font-size:10px; font-weight:750; letter-spacing:.12em; }
+.team-market-art-symbol {
+  display:grid; place-items:center; width:125px; height:125px; border-radius:35px;
+  background:#d1e9de; color:#49977b; box-shadow:0 14px 30px #24554016;
+  margin-bottom:20px;
+}
+.team-market-art h2 { font-size:19px; font-weight:800; color:#336c58; line-height:1.45; }
+.team-market-art p { font-size:12px; color:#71958a; margin:9px 0; line-height:1.6; }
+.team-market-art-count { font-size:12px; font-weight:750; padding:7px 12px; margin-top:9px; background:#ffffffcc; color:#3c886d; border-radius:999px; }
+.team-market-leader {
+  display:flex; gap:12px; align-items:center; padding:18px; margin-top:15px;
+  border:1px solid #e1ebeb; border-radius:12px; background:#f8faf9;
+}
+.team-market-leader .team-post-author-avatar { width:48px; height:48px; flex-basis:48px; margin:0; }
+.team-market-leader > span:last-child { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.team-market-leader strong { font-size:13px; color:#244657; }
+.team-market-leader small { color:#8599a3; font-size:11px; }
+.team-market-badges { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:2px 0 15px; }
+.team-market-status, .team-market-event { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border-radius:7px; font-size:11px; font-weight:750; background:#e1f4eb; color:#1d805f; }
+.team-market-status.closed { background:#edf1f3; color:#687c85; }
+.team-market-event { background:#f1f5f7; color:#627d8a; }
+.team-market-main h1 { margin:0 0 12px; font-size:clamp(24px, 2.4vw, 32px); line-height:1.4; overflow-wrap:anywhere; }
+.team-market-count { display:block; color:#193a50; font-size:21px; margin:0 0 24px; }
+.team-market-main .market-product-overview { margin:0 0 23px; }
+.team-market-main .market-product-overview > h3 { font-size:17px; }
+.team-market-main .market-product-description { padding:19px 20px; }
+.team-market-role-panel { margin:0 0 24px; }
+.team-market-role-panel .team-market-role-tags { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.team-market-role { display:inline-flex; align-items:center; gap:6px; padding:7px 10px; border-radius:8px; background:#eaf7ef; border:1px solid #cae8d6; color:#26775b; font-size:12px; font-weight:700; }
+.team-market-main .market-product-facts { display:grid; grid-template-columns:1fr; gap:0; margin:14px 0 0; }
+.team-market-main .market-product-facts > div {
+  display:grid; grid-template-columns:minmax(100px, 25%) minmax(0, 1fr); gap:16px;
+  padding:13px 12px; border:0; border-bottom:1px solid #e5edef; border-radius:0; background:transparent;
+}
+.team-market-main .market-product-facts dt { color:#7a929e; }
+.team-market-main .market-product-facts dd { color:#244557; }
+.team-market-actions { display:flex; align-items:stretch; flex-wrap:wrap; gap:9px; margin:24px 0 0; }
+.team-market-actions button { min-height:45px; border:1px solid #dce7e8; padding:10px 15px; white-space:nowrap; }
+.team-market-actions .team-market-primary { flex:1 1 210px; min-width:180px; border-color:transparent; }
+.team-market-apply-form { display:grid; gap:15px; margin-top:21px; padding:20px; border:1px solid #d5e8dc; background:#f7fbf9; border-radius:13px; }
+.team-market-apply-form h3 { margin:0; color:#2b6e55; }
+.team-market-apply-form .field { margin:0; }
+.team-market-apply-form button.primary { justify-self:start; }
+.team-market-apply-status { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:15px; margin-top:18px; border-radius:10px; background:#eef7f1; }
+.team-market-apply-status p { display:flex; align-items:center; gap:7px; margin:0; color:#42755d; }
+.team-market-closed-note { margin-top:14px; font-size:13px; color:#718591; }
+@media (max-width:900px) { .team-market-detail { grid-template-columns:minmax(0, 1fr); } .team-market-art { min-height:270px; } }
+@media (max-width:700px) {
+  .team-market-list { grid-template-columns:minmax(0, 1fr); }
+  .team-market-card { min-height:170px; padding:20px; }
+  .team-market-detail { padding:18px; gap:22px; }
+  .team-market-art { min-height:250px; }
+  .team-market-actions .team-market-primary { flex-basis:100%; }
+}
+:root[data-theme="dark"] .team-market-card { background:#1a2530; border-color:#344d48; }
+:root[data-theme="dark"] .team-market-card:hover { background:#23333b; border-color:#689887; }
+:root[data-theme="dark"] .team-market-card h3, :root[data-theme="dark"] .team-market-leader strong { color:#e6edf3; }
+:root[data-theme="dark"] .team-market-card p, :root[data-theme="dark"] .team-market-card-author, :root[data-theme="dark"] .team-market-card-meta { color:#b4c5ce; }
+:root[data-theme="dark"] .team-market-art { background:linear-gradient(145deg,#203a36,#1e2b33); border-color:#37574e; }
+:root[data-theme="dark"] .team-market-art-symbol { background:#305447; color:#9bdcbf; }
+:root[data-theme="dark"] .team-market-art h2, :root[data-theme="dark"] .team-market-count { color:#c3e7d9; }
+:root[data-theme="dark"] .team-market-leader { background:#202f37; border-color:#3b534b; }
+:root[data-theme="dark"] .team-market-main .market-product-facts > div { background:transparent; border-color:#3b5156; }
+:root[data-theme="dark"] .team-market-main .market-product-facts dd { color:#e0eaf0; }
+:root[data-theme="dark"] .team-market-role { background:#25453b; border-color:#3a6654; color:#b5efd2; }
+:root[data-theme="dark"] .team-market-apply-form { background:#202f37; border-color:#3b574c; }
+:root[data-theme="dark"] .team-market-apply-status { background:#25453b; }
