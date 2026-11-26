@@ -1250,8 +1250,6 @@ function Register({ type, onDone, cancel, initial }) {
   const [category, setCategory] = useState(initial?.category || firstCat),
     [subcategory, setSubcategory] = useState(initial?.subcategory || codes.categories[0]?.subs[0] || ""),
     [color, setColor] = useState(initial?.color || ""),
-    [building, setBuilding] = useState(initial?.building || ""),
-    [alts, setAlts] = useState(initial?.altBuildings?.split(",") || ["", ""]),
     [image, setImage] = useState(initial?.imageUrl || ""),
     [uploading, setUploading] = useState(false),
     [analyzing, setAnalyzing] = useState(false),
@@ -1330,7 +1328,7 @@ function Register({ type, onDone, cancel, initial }) {
       category,
       subcategory,
       color,
-      building,
+      building: null,
       dateUncertain: type === "LOST" && dateUncertain,
       locationUncertain: type === "LOST" && locationUncertain,
       imageUrl: image,
@@ -1338,10 +1336,10 @@ function Register({ type, onDone, cancel, initial }) {
       latitude: position?.latitude ?? null,
       longitude: position?.longitude ?? null,
       locationDetail: f.locationDetail?.trim() || null,
-      location: [building, f.locationDetail?.trim()].filter(Boolean).join(" ") || (position ? "지도에서 선택한 위치" : ""),
+      location: position ? "지도에서 선택한 위치" : null,
     };
     if (type === "LOST") {
-      b.altBuildings = alts.filter((x) => x && x !== building);
+      b.altBuildings = [];
       if (!b.itemDateFrom) delete b.itemDateFrom;
     } else delete b.itemDateFrom;
     if(b.dateUncertain){b.itemDate=null;delete b.itemDateFrom;}
@@ -1364,8 +1362,8 @@ function Register({ type, onDone, cancel, initial }) {
     setErrors({});
     setMessage("");
     const b = body();
-    if (!building && !position && !(type === "LOST" && locationUncertain)) {
-      setErrors({ location: "장소를 선택하거나 지도에서 좌표를 찍어주세요." });
+    if (!position && !(type === "LOST" && locationUncertain)) {
+      setErrors({ latitude: "지도에서 위치를 지정해주세요." });
       return;
     }
     if(initial){await save(b);return;}
@@ -1374,7 +1372,7 @@ function Register({ type, onDone, cancel, initial }) {
     try {
       const r = await api("/lost/similar", {
         method: "POST",
-        body: { type, title: b.title || "-", category, building, itemDate: b.itemDate || null, description: b.description || "" },
+        body: { type, title: b.title || "-", category, building: null, itemDate: b.itemDate || null, description: b.description || "" },
       });
       if (r.items?.length) {
         setSimilar(r.items);
@@ -1526,41 +1524,15 @@ function Register({ type, onDone, cancel, initial }) {
                 <small className="caption">위 분실 날짜까지의 기간 안에 습득된 물건은 날짜 점수를 높게 받아요.</small>
               </Field>
             )}
-            <Field label="장소 *" error={errors.location}>
-              <select value={building} disabled={locationUncertain} onChange={(e) => setBuilding(e.target.value)}>
-                <option value="">장소를 선택해주세요</option>
-                {codes.places.map((place) => (
-                  <option key={place} value={place}>{place}</option>
-                ))}
-              </select>
-            </Field>
             {!locationUncertain && (
-              <Field label="지도 좌표 (위치를 클릭해 지정)" error={errors.latitude || errors.longitude}>
+              <Field label="지도에서 위치 지정 *" error={errors.latitude || errors.longitude}>
                 <LocationMapPicker latitude={position?.latitude} longitude={position?.longitude} onChange={(next) => { setPosition(next); touched(); }} />
+                <small className="caption">좌표 간 거리 점수: 100m 이내 20점 · 150m 이내 15점 · 200m 이내 10점 · 300m 이내 5점 · 300m 초과 0점</small>
               </Field>
             )}
             <Field label="장소 세부사항 (선택 · 일치 시 +5점)" error={errors.locationDetail}>
               <input name="locationDetail" placeholder="예: 2층 205호 앞, 정문 옆 벤치" maxLength={80} disabled={locationUncertain} />
             </Field>
-            {type === "LOST" && (
-              <Field label="다른 장소 후보 (선택, 최대 2곳)" error={errors.altBuildings}>
-                <div className="two">
-                  {[0, 1].map((n) => (
-                    <select
-                      key={n}
-                      aria-label={"다른 장소 후보 " + (n + 1)}
-                      value={alts[n]}
-                      onChange={(e) => setAlts((a) => a.map((x, k) => (k === n ? e.target.value : x)))}
-                    >
-                      <option value="">없음</option>
-                      {codes.places.filter((p) => p !== building).map((p) => (
-                        <option key={p}>{p}</option>
-                      ))}
-                    </select>
-                  ))}
-                </div>
-              </Field>
-            )}
             <Field label={type === "FOUND" ? "특이사항 (모두에게 공개) *" : "특이사항 *"} error={errors.description}>
               <textarea
                 name="description"

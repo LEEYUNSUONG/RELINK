@@ -80,7 +80,7 @@ import java.time.*; import java.util.*;
   if("FOUND".equals(b.type)&&(du||lu))throw new FieldError("itemDate","습득 날짜와 장소는 확인한 정보로 입력해주세요.");
   if(!du&&b.itemDate==null)throw new FieldError("itemDate","날짜를 입력하거나 분실 날짜 모름을 선택해주세요.");
   if((b.latitude==null)!=(b.longitude==null))throw new FieldError("latitude","위도와 경도를 함께 선택해주세요.");
-  if(!lu&&(b.location==null||b.location.isBlank())&&b.latitude==null)throw new FieldError("location","장소 또는 지도 좌표를 선택해주세요.");
+  if(!lu&&b.latitude==null)throw new FieldError("latitude","지도에서 위치를 지정해주세요.");
   if(b.itemDateFrom!=null&&(du||b.itemDate==null))throw new FieldError("itemDateFrom","날짜 모름과 추정 기간은 함께 사용할 수 없습니다.");
   i.setDateUncertain(du);i.setLocationUncertain(lu);
 
