@@ -1453,57 +1453,54 @@ export function TeamsFull({
   if (t)
     return (
       <>
-        <button className="team-market-back" onClick={() => { setSelected(null); setManage(false); setApplyOpen(false); }}>
+        <button type="button" className="team-market-back" onClick={() => { setSelected(null); setManage(false); setApplyOpen(false); }}>
           <ArrowLeft size={17} />팀 목록
         </button>
-        <div className="panel detail-grid post-detail-shell team-market-detail">
-          <div className="team-market-left">
-            <div className="team-market-art" aria-label="팀 모집 대표 이미지">
-              <span className="team-market-art-eyebrow">CAMPUS LINK · TEAM</span>
-              <div className="team-market-art-symbol"><Users size={68} strokeWidth={1.5} /></div>
-              <h2>{t.status === "CLOSED" ? "모집이 마감됐어요" : "함께할 팀원을 찾고 있어요"}</h2>
-              <p>{t.roles.split("|").filter(Boolean).slice(0, 3).join(" · ")}</p>
-              <span className="team-market-art-count">{t.recruitCount}명 모집</span>
-            </div>
-            <div className="team-market-leader">
-              <span className="team-post-author-avatar">
-                {t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필" /> : <UserRound size={22} />}
-              </span>
-              <span><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong><small>팀장 프로필 · 모집 글 작성자</small></span>
-            </div>
-          </div>
-          <div className="team-market-main">
-            <div className="team-market-badges">
-              <span className={t.status === "CLOSED" ? "team-market-status closed" : "team-market-status"}>
-                {t.status === "CLOSED" ? "모집 마감" : "모집 중"}
-              </span>
-              {t.opportunityId && <span className="team-market-event"><Trophy size={13} /> 공모전·이벤트 연계</span>}
-            </div>
-            <h1>{t.title}</h1>
-            <strong className="team-market-count">{t.recruitCount}명 모집</strong>
-            <section className="market-product-overview" aria-labelledby="team-market-about-title">
-              <h3 id="team-market-about-title">팀 소개</h3>
-              <div className="market-product-description">
-                <p>{t.content}</p>
+        <article className="panel team-unified-detail">
+          <header className="team-unified-header">
+            <div className="team-unified-heading">
+              <div className="team-market-badges">
+                <span className={t.status === "CLOSED" ? "team-market-status closed" : "team-market-status"}>
+                  {t.status === "CLOSED" ? "모집 마감" : "팀원 모집 중"}
+                </span>
+                {t.opportunityId && <span className="team-market-event"><Trophy size={13} />공모전·이벤트 연계</span>}
               </div>
+              <h1>{t.title}</h1>
+              <div className="team-unified-author">
+                <span className="team-post-author-avatar">
+                  {t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필" /> : <UserRound size={20} />}
+                </span>
+                <span><small>팀장</small><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong></span>
+              </div>
+            </div>
+            <dl className="team-unified-stats" aria-label="팀 모집 요약">
+              <div><dt><Users size={17} /> 모집 인원</dt><dd>{t.recruitCount}명</dd></div>
+              <div><dt><CalendarDays size={17} /> 모집 마감</dt><dd>{t.deadline || "일정 미정"}</dd></div>
+              <div><dt><CheckCircle2 size={17} /> 진행 상태</dt><dd>{t.status === "CLOSED" ? "마감" : "접수 중"}</dd></div>
+            </dl>
+          </header>
+          <div className="team-unified-content">
+            <section className="team-unified-about" aria-labelledby="team-unified-about-title">
+              <h2 id="team-unified-about-title">팀 소개</h2>
+              <p>{t.content}</p>
             </section>
-            <section className="product-trade-info team-market-role-panel" aria-labelledby="team-market-role-title">
-              <b id="team-market-role-title">모집 역할</b>
+            <section className="team-unified-roles" aria-labelledby="team-unified-roles-title">
+              <div className="team-unified-section-heading">
+                <h2 id="team-unified-roles-title">모집 역할</h2>
+                <span>{t.roles.split("|").filter(Boolean).length}개 분야</span>
+              </div>
               <div className="team-market-role-tags">
                 {t.roles.split("|").filter(Boolean).map((role) => (
                   <span key={role} className="team-market-role"><Check size={14} />{role}</span>
                 ))}
               </div>
             </section>
-            <section className="market-product-facts-section" aria-labelledby="team-market-info-title">
-              <h4 id="team-market-info-title">팀 모집 정보</h4>
-              <dl className="market-product-facts">
-                <div><dt>모집 인원</dt><dd>{t.recruitCount}명</dd></div>
-                <div><dt>모집 마감일</dt><dd>{t.deadline || "마감일 미정"}</dd></div>
-                <div><dt>모집 상태</dt><dd>{t.status === "CLOSED" ? "모집 마감" : "모집 중"}</dd></div>
-                <div><dt>모집 역할</dt><dd>{t.roles.split("|").filter(Boolean).length}개 분야</dd></div>
-              </dl>
-            </section>
+          </div>
+          <div className="team-unified-action-zone">
+            <div className="team-unified-action-caption">
+              <strong>{user?.id === t.leaderId ? "팀 관리" : "팀 참여하기"}</strong>
+              <small>{user?.id === t.leaderId ? "지원자를 확인하고 모집을 관리하세요." : "찜하거나 채팅하고, 지원서를 제출할 수 있어요."}</small>
+            </div>
             {user?.id === t.leaderId ? (
               <div className="team-market-actions">
                 <button className="primary team-market-primary" onClick={() => setManage(true)}><Users size={17} />지원자 관리</button>
@@ -1561,11 +1558,10 @@ export function TeamsFull({
                 )}
               </>
             )}
-            <Banner text={msg} />
           </div>
-        </div>
+          <Banner text={msg} />
         {manage && (
-          <section className="panel">
+          <section className="team-unified-manage">
             <h2>지원자 관리</h2>
             <Banner text={applicants.error} />
             {(applicants.data || []).map(({ application: m, name }) => (
@@ -1614,6 +1610,7 @@ export function TeamsFull({
             {!applicants.data?.length && <Empty text="아직 지원자가 없어요." />}
           </section>
         )}
+        </article>
       </>
     );
   return (
