@@ -28,6 +28,7 @@ import {
   KeyRound,
   Mail,
   CheckCircle2,
+  CalendarDays,
   LifeBuoy,
 } from "lucide-react";
 const categories = {
@@ -1459,109 +1460,121 @@ export function TeamsFull({
           <ArrowLeft size={17} />팀 목록
         </button>
         <div className="panel post-detail-shell team-post-detail">
-          <span className="badge">
-            {t.status === "CLOSED" ? "모집 마감" : "팀 모집"}
-          </span>
-          <div className="team-post-author">
-            <span className="team-post-author-avatar">{t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필"/> : <UserRound size={20}/>}</span>
-            <span><small>작성자</small><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong></span>
-          </div>
-          <h1>{t.title}</h1>
-          <p className="description">{t.content}</p>
-          <p>
-            모집 {t.recruitCount}명 · {t.deadline || "마감일 미정"}
-          </p>
-          <div className="chips">
-            {t.roles.split("|").map((r) => (
-              <span className="badge" key={r}>
-                {r}
-              </span>
-            ))}
-          </div>
-          {user?.id !== t.leaderId && <div className="button-row team-post-actions">
-            <button type="button" className="outline" onClick={() => user ? action(() => saves.toggle("TEAM", t.id)) : login()}>
-              <Heart size={17} fill={saves.has("TEAM", t.id) ? "currentColor" : "none"}/>
-              {saves.has("TEAM", t.id) ? "찜 해제" : "찜하기"}
-            </button>
-            <button type="button" className="primary" onClick={() => user ? action(() => chat("TEAM", t.id)) : login()}>
-              <MessageCircle size={17}/> 채팅하기
-            </button>
-          </div>}
-          {user?.id === t.leaderId ? (
-            <div className="button-row">
-              <button className="primary" onClick={() => setManage(true)}>
-                지원자 관리
-              </button>
-              <button
-                className="outline"
-                disabled={t.status === "CLOSED"}
-                onClick={() =>
-                  action(async () => {
-                    await api("/teams/" + t.id + "/close", { method: "POST" });
-                    refresh();
-                  })
-                }
-              >
-                모집 마감
-              </button>
+          <div className="team-detail-hero">
+            <div className="team-detail-heading">
+              <div className="team-detail-status-row">
+                <span className={t.status === "CLOSED" ? "team-detail-status closed" : "team-detail-status"}>
+                  <span aria-hidden="true" className="team-detail-status-dot" />
+                  {t.status === "CLOSED" ? "모집 마감" : "팀원 모집 중"}
+                </span>
+                {t.opportunityId && <span className="team-detail-linked"><Trophy size={14} /> 공모전·이벤트 연계 팀</span>}
+              </div>
+              <h1>{t.title}</h1>
+              <div className="team-post-author">
+                <span className="team-post-author-avatar">
+                  {t.leaderImage && !t.anonymous ? <img src={t.leaderImage} alt="팀장 프로필" /> : <UserRound size={20} />}
+                </span>
+                <span><small>팀장</small><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong></span>
+              </div>
             </div>
-          ) : mine ? (
-            <>
-              <p>
-                내 지원 상태:{" "}
-                {
-                  { PENDING: "검토 중", ACCEPTED: "승인", REJECTED: "거절" }[
-                    mine.status
-                  ]
-                }
-              </p>
-              <button
-                className="outline"
-                onClick={() =>
+            <div className="team-detail-stats" aria-label="팀 모집 정보">
+              <div className="team-detail-stat"><Users size={20} /><span>모집 인원</span><strong>{t.recruitCount}명</strong></div>
+              <div className="team-detail-stat"><CalendarDays size={20} /><span>모집 마감</span><strong>{t.deadline || "일정 미정"}</strong></div>
+              <div className="team-detail-stat"><CheckCircle2 size={20} /><span>진행 상태</span><strong>{t.status === "CLOSED" ? "마감" : "접수 중"}</strong></div>
+            </div>
+          </div>
+          <section className="team-detail-section" aria-labelledby="team-introduction-title">
+            <h2 id="team-introduction-title">팀 소개</h2>
+            <p className="team-detail-description">{t.content}</p>
+          </section>
+          <section className="team-detail-section" aria-labelledby="team-roles-title">
+            <div className="team-detail-section-heading">
+              <h2 id="team-roles-title">모집 역할</h2>
+              <small>{t.roles.split("|").filter(Boolean).length}개 역할</small>
+            </div>
+            <div className="team-detail-role-list">
+              {t.roles.split("|").filter(Boolean).map((role) => (
+                <span className="team-detail-role" key={role}><Check size={14} />{role}</span>
+              ))}
+            </div>
+          </section>
+          <section className="team-detail-apply" aria-labelledby="team-apply-title">
+            <div className="team-detail-section-heading">
+              <h2 id="team-apply-title">{user?.id === t.leaderId ? "팀 관리" : "지원 및 문의"}</h2>
+              <small>{user?.id === t.leaderId ? "지원 현황을 확인하고 모집을 관리하세요." : "궁금한 점은 채팅으로 물어보거나 팀에 지원해 보세요."}</small>
+            </div>
+            {user?.id !== t.leaderId && <div className="button-row team-post-actions">
+              <button type="button" className="outline" onClick={() => user ? action(() => saves.toggle("TEAM", t.id)) : login()}>
+                <Heart size={17} fill={saves.has("TEAM", t.id) ? "currentColor" : "none"}/>
+                {saves.has("TEAM", t.id) ? "찜 해제" : "찜하기"}
+              </button>
+              <button type="button" className="primary" onClick={() => user ? action(() => chat("TEAM", t.id)) : login()}>
+                <MessageCircle size={17}/> 채팅하기
+              </button>
+            </div>}
+            {user?.id === t.leaderId ? (
+              <div className="button-row team-detail-owner-actions">
+                <button className="primary" onClick={() => setManage(true)}>
+                  <Users size={17} />지원자 관리
+                </button>
+                <button
+                  className="outline"
+                  disabled={t.status === "CLOSED"}
+                  onClick={() =>
+                    action(async () => {
+                      await api("/teams/" + t.id + "/close", { method: "POST" });
+                      refresh();
+                    })
+                  }
+                >
+                  모집 마감
+                </button>
+              </div>
+            ) : mine ? (
+              <div className="team-detail-applied">
+                <p><CheckCircle2 size={18} />내 지원 상태: <strong>{
+                  { PENDING: "검토 중", ACCEPTED: "승인", REJECTED: "거절" }[mine.status]
+                }</strong></p>
+                <button
+                  className="outline"
+                  onClick={() =>
+                    action(async () => {
+                      await api("/team-members/" + mine.id, { method: "DELETE" });
+                      applications.reload();
+                    })
+                  }
+                >
+                  지원 취소
+                </button>
+              </div>
+            ) : t.status === "CLOSED" ? (
+              <p className="team-detail-closed-message">이 팀은 모집이 마감되어 지금은 지원할 수 없어요.</p>
+            ) : (
+              <form className="team-detail-application-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!user) { login(); return; }
+                  const b = Object.fromEntries(new FormData(e.currentTarget));
                   action(async () => {
-                    await api("/team-members/" + mine.id, { method: "DELETE" });
+                    await api("/teams/" + t.id + "/apply", { method: "POST", body: b });
                     applications.reload();
-                  })
-                }
-              >
-                지원 취소
-              </button>
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!user) {
-                  login();
-                  return;
-                }
-                const b = Object.fromEntries(new FormData(e.currentTarget));
-                action(async () => {
-                  await api("/teams/" + t.id + "/apply", {
-                    method: "POST",
-                    body: b,
+                    setMsg("지원이 접수됐어요.");
                   });
-                  applications.reload();
-                  setMsg("지원이 접수됐어요.");
-                });
-              }}
-            >
-              <Field label="지원 역할">
-                <select name="role">
-                  {t.roles.split("|").map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="자기소개">
-                <textarea name="introduction" maxLength={2000} rows={4} />
-              </Field>
-              <button className="primary" disabled={t.status === "CLOSED"}>
-                지원하기
-              </button>
-            </form>
-          )}
-          <Banner text={msg} />
+                }}
+              >
+                <Field label="지원 역할">
+                  <select name="role">
+                    {t.roles.split("|").filter(Boolean).map((role) => <option key={role}>{role}</option>)}
+                  </select>
+                </Field>
+                <Field label="자기소개">
+                  <textarea name="introduction" maxLength={2000} rows={4} placeholder="관심 있는 역할, 경험, 참여하고 싶은 이유 등을 적어주세요." />
+                </Field>
+                <button className="primary"><Plus size={16} />팀 지원하기</button>
+              </form>
+            )}
+            <Banner text={msg} />
+          </section>
         </div>
         {manage && (
           <section className="panel">
