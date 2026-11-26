@@ -1457,7 +1457,7 @@ export function TeamsFull({
           <ArrowLeft size={17} />팀 목록
         </button>
         <article className="panel team-unified-detail">
-          <header className="team-unified-header">
+          <div className="team-unified-header">
             <div className="team-unified-heading">
               <div className="team-market-badges">
                 <span className={t.status === "CLOSED" ? "team-market-status closed" : "team-market-status"}>
@@ -1473,12 +1473,12 @@ export function TeamsFull({
                 <span><small>팀장</small><strong>{t.anonymous ? "익명" : t.leaderName || "팀장"}</strong></span>
               </div>
             </div>
-            <dl className="team-unified-stats" aria-label="팀 모집 요약">
-              <div><dt><Users size={17} /> 모집 인원</dt><dd>{t.recruitCount}명</dd></div>
-              <div><dt><CalendarDays size={17} /> 모집 마감</dt><dd>{t.deadline || "일정 미정"}</dd></div>
-              <div><dt><CheckCircle2 size={17} /> 진행 상태</dt><dd>{t.status === "CLOSED" ? "마감" : "접수 중"}</dd></div>
-            </dl>
-          </header>
+            <div className="team-unified-stats" role="group" aria-label="팀 모집 요약">
+              <div><span className="team-unified-stat-label"><Users size={17} /> 모집 인원</span><strong className="team-unified-stat-value">{t.recruitCount}명</strong></div>
+              <div><span className="team-unified-stat-label"><CalendarDays size={17} /> 모집 마감</span><strong className="team-unified-stat-value">{t.deadline || "일정 미정"}</strong></div>
+              <div><span className="team-unified-stat-label"><CheckCircle2 size={17} /> 진행 상태</span><strong className="team-unified-stat-value">{t.status === "CLOSED" ? "마감" : "접수 중"}</strong></div>
+            </div>
+          </div>
           <div className="team-unified-content">
             <section className="team-unified-about" aria-labelledby="team-unified-about-title">
               <h2 id="team-unified-about-title">팀 소개</h2>
