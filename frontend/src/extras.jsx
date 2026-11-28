@@ -923,6 +923,7 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
       items.find((x) => x.id === initialId) || null,
     ),
     [q, setQ] = useState(""),
+    [selectedField, setSelectedField] = useState(""),
     [cat, setCat] = useState(""),
     [type, setType] = useState("전체"),
     [recommended, setRecommended] = useState(false),
@@ -960,13 +961,15 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
         reason: r.reason,
       }))
     : items;
-  const filtered = list.filter(
+  const searched = list.filter(
     (i) =>
       (type === "전체" || i.type === type) &&
-      (!cat ||
-        i.subfield === cat ||
-        [i.field, i.skills, i.summary].join(" ").includes(cat)) &&
       [i.title, i.summary].join(" ").includes(q),
+  );
+  const categoryCount = (field = "", subfield = "") =>
+    searched.filter((i) => (!field || i.field === field) && (!subfield || i.subfield === subfield)).length;
+  const filtered = searched.filter((i) =>
+    (!selectedField || i.field === selectedField) && (!cat || i.subfield === cat),
   );
   const detailSections = registrationPreview?.available && registrationPreview.sections?.length
     ? registrationPreview.sections : parseActivitySections(detail?.detailsJson);
@@ -1249,14 +1252,49 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
               맞춤 추천
             </button>
           </div>
-          <div className="filterbar">
-            <Filter options={fields} value={cat} onChange={setCat} />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="활동명, 키워드 검색"
-            />
-          </div>
+          <section className="activity-category-panel" aria-label="공모전·이벤트 분야 필터">
+            <div className="activity-category-heading">
+              <div>
+                <strong>분야별로 찾아보기</strong>
+                <p>관심 있는 분야를 선택하면 해당 공고만 볼 수 있어요.</p>
+              </div>
+              {(selectedField || cat || q) && (
+                <button className="activity-category-reset" type="button" onClick={() => { setSelectedField(""); setCat(""); setQ(""); }}>
+                  <RefreshCw size={14} /> 필터 초기화
+                </button>
+              )}
+            </div>
+            <div className="activity-main-categories" role="group" aria-label="대분류 선택">
+              <button type="button" className={!selectedField ? "selected" : ""} aria-pressed={!selectedField} onClick={() => { setSelectedField(""); setCat(""); }}>
+                전체 분야 <small>{searched.length}</small>
+              </button>
+              {Object.keys(fields).map((field) => (
+                <button key={field} type="button" className={selectedField === field ? "selected" : ""} aria-pressed={selectedField === field} onClick={() => { setSelectedField(field); setCat(""); }}>
+                  {field} <small>{categoryCount(field)}</small>
+                </button>
+              ))}
+            </div>
+            {selectedField && (
+              <div className="activity-sub-categories" role="group" aria-label={`${selectedField} 세부 분야 선택`}>
+                <span>세부 분야</span>
+                <button type="button" className={!cat ? "selected" : ""} aria-pressed={!cat} onClick={() => setCat("")}>
+                  전체 <small>{categoryCount(selectedField)}</small>
+                </button>
+                {fields[selectedField].map((subfield) => (
+                  <button key={subfield} type="button" className={cat === subfield ? "selected" : ""} aria-pressed={cat === subfield} onClick={() => setCat(subfield)}>
+                    {subfield} <small>{categoryCount(selectedField, subfield)}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="activity-category-search">
+              <label className="activity-category-search-input">
+                <Search size={17} aria-hidden="true" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="활동명, 키워드 검색" aria-label="공모전·이벤트 검색" />
+              </label>
+              <span role="status">검색 결과 <strong>{filtered.length}</strong>개</span>
+            </div>
+          </section>
           {recommended && (
             <Banner
               text={
@@ -1288,6 +1326,7 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
                 )}
                 <span className="badge purple">{i.type}</span>
                 {i.sourceKey?.startsWith("kstartup:") && <span className="activity-provider">K-Startup · 공공데이터포털</span>}
+                {(i.field || i.subfield) && <span className="activity-card-category">{[i.field, i.subfield].filter(Boolean).join(" · ")}</span>}
                 <h3>{i.title}</h3>
                 <span className="activity-card-eyebrow">핵심 내용</span>
                 <p className="activity-card-summary">{summarizeActivityContent(i.summary)}</p>
@@ -1304,7 +1343,7 @@ export function ActivitiesFull({ items, teams = [], user, login, createTeam, vie
             ))}
           </div>
           {!filtered.length && <Empty text={items.length
-            ? "검색 조건에 맞는 공모전·이벤트가 없어요."
+            ? (selectedField ? "선택한 분야의 공고가 아직 없어요. 다른 분야를 선택해 보세요." : "검색 조건에 맞는 공모전·이벤트가 없어요.")
             : "아직 수집된 공모전·이벤트가 없어요. 공식 공고 데이터를 연동하면 이곳에 표시됩니다."} />}
         </>
       )}
@@ -2677,7 +2716,9 @@ function AdminMatching() {
 export function AdminFull({ refresh }) {
   const [tab, setTab] = useState("inquiries"),
     [msg, setMsg] = useState(""),
-    [image, setImage] = useState("");
+    [image, setImage] = useState(""),
+    [adminField, setAdminField] = useState(Object.keys(fields)[0]),
+    [adminSubfield, setAdminSubfield] = useState(fields[Object.keys(fields)[0]][0]);
   const inquiries = useLoad("/admin/inquiries"),
     reports = useLoad("/admin/reports");
   const submit = async (path, body) => {
@@ -2819,14 +2860,20 @@ export function AdminFull({ refresh }) {
           </div>
           <div className="two">
             <Field label="대분류">
-              <select name="field">
+              <select name="field" value={adminField} onChange={(e) => {
+                const field = e.target.value;
+                setAdminField(field);
+                setAdminSubfield(fields[field][0]);
+              }}>
                 {Object.keys(fields).map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>
             </Field>
-            <Field label="소분류">
-              <input name="subfield" />
+            <Field label="세부 분야">
+              <select name="subfield" value={adminSubfield} onChange={(e) => setAdminSubfield(e.target.value)}>
+                {fields[adminField].map((v) => <option key={v}>{v}</option>)}
+              </select>
             </Field>
           </div>
           {[
